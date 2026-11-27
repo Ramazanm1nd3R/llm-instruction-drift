@@ -1,0 +1,22 @@
+# Python 3.11.15, macOS (Apple Silicon, MPS). Модели берутся из локального Ollama 0.40.15 (см. README).
+torch==2.15.0
+transformers==5.25.1
+gguf==0.19.0
+accelerate==1.16.0
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface-hub==2.5.0
+numpy==2.4.6
+pandas==3.1.2
+scipy==1.17.1
+statsmodels==0.15.0
+scikit-learn==1.9.1
+matplotlib==3.11.2
+seaborn==0.13.2
+plotly==7.2.0
+jupyter==1.1.1
+ipykernel==7.4.0
+nbconvert==7.17.2
+nbclient==0.11.0
+jupytext==1.19.7
+python-docx==1.2.0
