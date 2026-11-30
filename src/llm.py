@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 
 import torch
-from transformers import AttentionInterface, AutoModelForCausalLM, AutoTokenizer
+from transformers import AttentionInterface, AutoModelForCausalLM, AutoTokenizer, GgufConfig
 from transformers.masking_utils import AttentionMaskInterface, eager_mask
 from transformers.models.llama.modeling_llama import repeat_kv
 
@@ -39,8 +39,9 @@ def load(name):
     if not link.exists():
         link.symlink_to(blob)
     tok = AutoTokenizer.from_pretrained(folder, gguf_file='model.gguf')
-    # веса остаются в квантованном виде, как в Ollama
+    # веса распаковываются из Q4/Q8 один раз при загрузке -> обычная плотная модель, считаем в float32
     model = AutoModelForCausalLM.from_pretrained(folder, gguf_file='model.gguf', dtype=DTYPE,
+                                                 quantization_config=GgufConfig(dequantize=True),
                                                  attn_implementation='probe')
     model.to(DEVICE).eval()
     tok.padding_side = 'left'
