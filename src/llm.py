@@ -202,8 +202,11 @@ def generate_batch(model, tok, items, max_new_tokens=64, capture=False, ok_sets=
     for b, it in enumerate(items):
         r = it['rule']
         if ok_sets is not None and r in FIRST_TOKEN_RULES:
-            p = logp[b].exp()[ok_sets[r]].sum().item()
-            feats[b]['first_tok_logodds'] = math.log(p / (1 - p))
+            # log P(ok) - log P(not ok) через logsumexp, иначе при p ~ 1 упирается в точность float32
+            mask = torch.zeros(logp.shape[1], dtype=torch.bool)
+            mask[ok_sets[r].cpu()] = True
+            lp = logp[b].cpu().double()
+            feats[b]['first_tok_logodds'] = (torch.logsumexp(lp[mask], 0) - torch.logsumexp(lp[~mask], 0)).item()
     if capture:
         n_layers = len(AttnState.captured)
         for b in range(B):
