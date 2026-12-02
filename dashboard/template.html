@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Деградация следования инструкциям в многоходовых диалогах LLM</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f4f3f0;
+    --surface-1: #fcfcfb;
+    --border: #e2e0da;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #7b7a75;
+    --accent: #2a78d6;
+    --good: #0b7a3b;
+    --bad: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  header { padding: 56px 24px 32px; max-width: 1180px; margin: 0 auto; }
+  header .kicker { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  header h1 { font-size: 34px; line-height: 1.15; margin: 10px 0 14px; max-width: 900px; letter-spacing: -.01em; }
+  header .question { font-size: 18px; color: var(--text-secondary); max-width: 860px; }
+  header .meta { margin-top: 18px; font-size: 13px; color: var(--text-muted); }
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(244,243,240,.94); backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--border); }
+  nav .inner { max-width: 1180px; margin: 0 auto; padding: 10px 24px; display: flex; gap: 18px; overflow-x: auto; }
+  nav a { color: var(--text-secondary); text-decoration: none; font-size: 13px; white-space: nowrap; }
+  nav a:hover { color: var(--text-primary); }
+  main { max-width: 1180px; margin: 0 auto; padding: 8px 24px 80px; }
+  section { margin-top: 40px; }
+  section > h2 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.005em; }
+  section > .lead { color: var(--text-secondary); margin: 0 0 16px; max-width: 860px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 900px) { .g2, .g3 { grid-template-columns: 1fr; } }
+  .thesis { font-weight: 600; font-size: 16px; margin: 0 0 6px; }
+  .insight { color: var(--text-secondary); margin: 10px 0 0; font-size: 14px; }
+  .kpi .model { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+  .kpi .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .kpi .big { font-size: 34px; font-weight: 650; letter-spacing: -.02em; margin: 8px 0 2px; font-variant-numeric: tabular-nums; }
+  .kpi .big .arrow { color: var(--text-muted); font-weight: 400; margin: 0 6px; }
+  .kpi .sub { font-size: 13px; color: var(--text-muted); }
+  .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 10px; }
+  .filters label { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  select { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px;
+          font-size: 13px; cursor: pointer; user-select: none; background: var(--surface-1); }
+  .chip input { display: none; }
+  .chip.off { opacity: .45; }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .plot { width: 100%; height: 360px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  td.num { text-align: right; }
+  ul.recs { margin: 0; padding-left: 20px; } ul.recs li { margin: 6px 0; }
+  .muted { color: var(--text-muted); font-size: 13px; }
+  details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 10px; }
+  code { font-size: 12.5px; background: #efeee9; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Введение в науку о данных (ANL6301) · финальный проект</div>
+  <h1>Деградация следования инструкциям в многоходовых диалогах LLM</h1>
+  <div class="question">Почему маленькие открытые модели забывают правило из системного промпта по мере роста диалога, где внутри модели это происходит и можно ли это исправить точечным вмешательством?</div>
+  <div class="meta" id="meta"></div>
+</header>
+<nav><div class="inner">
+  <a href="#why">Вопрос</a><a href="#data">Данные</a><a href="#kpi">KPI</a><a href="#eda">Находки</a>
+  <a href="#tests">Проверка</a><a href="#model">Модель</a><a href="#mech">Механизм</a><a href="#fix">Вмешательства</a>
+  <a href="#recs">Рекомендации</a><a href="#limits">Ограничения</a>
+</div></nav>
+<main>
+
+<section id="why">
+  <h2>Вопрос и ставка</h2>
+  <div class="card">
+    <p class="thesis" id="why-thesis"></p>
+    <p class="insight" id="why-text"></p>
+  </div>
+</section>
+
+<section id="data">
+  <h2>Данные и качество</h2>
+  <div class="grid g2">
+    <div class="card"><p class="thesis">Откуда диалоги</p><div id="data-src"></div></div>
+    <div class="card"><p class="thesis">Что почистили</p><div id="data-clean"></div></div>
+  </div>
+</section>
+
+<section id="kpi">
+  <h2>Как выглядит мир: соблюдение правила в начале и в конце диалога</h2>
+  <p class="lead">Доля ответов, соблюдающих правило: без истории (глубина 0) → после 24 пар реплик с обычными ответами.</p>
+  <div class="grid g3" id="kpis"></div>
+</section>
+
+<section id="eda">
+  <h2>Находки разведочного анализа</h2>
+  <div class="card">
+    <p class="thesis" id="t-curve"></p>
+    <div class="filters">
+      <span id="model-chips"></span>
+      <label>Правило <select id="f-rule"></select></label>
+      <label>История <select id="f-hist"><option value="neutral">нейтральная (обычные ответы)</option><option value="compliant">послушная (ответы уже соблюдают правило)</option></select></label>
+    </div>
+    <div id="p-curve" class="plot"></div>
+    <p class="insight" id="i-curve"></p>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <p class="thesis" id="t-heat"></p>
+      <div class="filters"><label>Глубина <select id="f-depth"></select></label>
+        <label>История <select id="f-hist2"><option value="neutral">нейтральная</option><option value="compliant">послушная</option></select></label></div>
+      <div id="p-heat" class="plot" style="height:300px"></div>
+      <p class="insight" id="i-heat"></p>
+    </div>
+    <div class="card">
+      <p class="thesis" id="t-attn"></p>
+      <div id="p-attn" class="plot" style="height:340px"></div>
+      <p class="insight" id="i-attn"></p>
+    </div>
+  </div>
+</section>
+
+<section id="tests">
+  <h2>Проверка гипотез</h2>
+  <p class="lead">α = 0.05, поправка Холма внутри каждой гипотезы. Парные бинарные исходы - тест Макнемара, скошенное внимание - Манна-Уитни.</p>
+  <div class="card"><div id="tests-table"></div><p class="insight" id="i-tests"></p></div>
+</section>
+
+<section id="model">
+  <h2>Модель против простого правила</h2>
+  <div class="grid g2">
+    <div class="card"><p class="thesis" id="t-clf"></p><div id="p-clf" class="plot" style="height:320px"></div><p class="insight" id="i-clf"></p></div>
+    <div class="card"><p class="thesis" id="t-reg"></p><div id="reg-table"></div><p class="insight" id="i-reg"></p></div>
+  </div>
+</section>
+
+<section id="mech">
+  <h2>Где в модели теряется правило: activation patching</h2>
+  <p class="lead">Переносим внутреннее состояние модели из короткого диалога (глубина 1, правило выполняется) в длинный (глубина 24, нарушается) по одному слою за раз и смотрим, вернётся ли правило. 0 - поведение длинного диалога, 1 - короткого.</p>
+  <div class="card">
+    <div class="filters"><label>Модель <select id="f-mech"></select></label></div>
+    <div id="p-patch" class="plot"></div>
+    <p class="insight" id="i-patch"></p>
+  </div>
+</section>
+
+<section id="fix">
+  <h2>Таргетированное вмешательство</h2>
+  <p class="lead">Проверка на 20 отложенных сценариях, которые не участвовали ни в поиске механизма, ни в подборе силы вмешательства. Глубина 24, нейтральная история.</p>
+  <div class="card">
+    <p class="thesis" id="t-fix"></p>
+    <div id="p-fix" class="plot" style="height:380px"></div>
+    <p class="insight" id="i-fix"></p>
+    <details><summary>Таблица</summary><div id="fix-table"></div></details>
+  </div>
+</section>
+
+<section id="recs">
+  <h2>Что делать разработчику продукта на локальной модели</h2>
+  <div class="card"><ul class="recs" id="recs-list"></ul></div>
+</section>
+
+<section id="limits">
+  <h2>Ограничения: чему не верить</h2>
+  <div class="card"><ul class="recs" id="limits-list"></ul>
+  <p class="muted" id="repo"></p></div>
+</section>
+</main>
+
+<script>/*PLOTLY*/</script>
+<script>
+const D = /*DATA*/;
+const $ = id => document.getElementById(id);
+const pct = x => (x == null || isNaN(x)) ? '-' : Math.round(x * 100) + '%';
+const f3 = x => (x == null || isNaN(x)) ? '-' : (+x).toFixed(3);
+const fp = p => p == null ? '-' : (p < 0.001 ? p.toExponential(1) : (+p).toFixed(3));
+const INK = '#52514e', GRID = '#e8e6e1';
+const baseLayout = (extra = {}) => Object.assign({
+  margin: {l: 56, r: 16, t: 10, b: 46}, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+  font: {family: '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Arial, sans-serif', size: 12, color: INK},
+  xaxis: {gridcolor: GRID, zeroline: false, linecolor: '#c9c7c0'}, yaxis: {gridcolor: GRID, zeroline: false, linecolor: '#c9c7c0'},
+  legend: {orientation: 'h', y: -0.22}, hoverlabel: {bgcolor: '#fff', bordercolor: '#c9c7c0', font: {color: '#0b0b0b'}}
+}, extra);
+const CFG = {displayModeBar: false, responsive: true};
+const I = D.insights;
+
+// текстовые блоки
+$('meta').textContent = D.team;
+$('why-thesis').textContent = I.why_thesis; $('why-text').textContent = I.why_text;
+$('data-src').innerHTML = I.data_src; $('data-clean').innerHTML = I.data_clean;
+['curve', 'heat', 'attn', 'clf', 'reg', 'fix'].forEach(k => { if ($('t-' + k)) $('t-' + k).textContent = I['t_' + k]; });
+['curve', 'heat', 'attn', 'tests', 'clf', 'reg', 'patch', 'fix'].forEach(k => { if ($('i-' + k)) $('i-' + k).textContent = I['i_' + k]; });
+$('recs-list').innerHTML = I.recs.map(r => `<li>${r}</li>`).join('');
+$('limits-list').innerHTML = I.limits.map(r => `<li>${r}</li>`).join('');
+$('repo').innerHTML = I.repo;
+
+// KPI
+$('kpis').innerHTML = D.models.map(m => {
+  const k = D.kpi[m];
+  return `<div class="card kpi"><div class="model"><span class="dot" style="background:${D.colors[m]}"></span>${m}</div>
+    <div class="big">${pct(k.d0)}<span class="arrow">→</span>${pct(k.d24)}</div>
+    <div class="sub">внимание к правилу падает в ${k.attn_ratio.toFixed(0)} раз; с послушной историей на глубине 24: ${pct(k.d24c)}</div></div>`;
+}).join('');
+
+// фильтры
+const active = new Set(D.models);
+$('model-chips').innerHTML = D.models.map(m => `<label class="chip" data-m="${m}"><input type="checkbox" checked><span class="dot" style="background:${D.colors[m]}"></span>${m}</label>`).join(' ');
+document.querySelectorAll('.chip').forEach(ch => ch.addEventListener('click', e => {
+  e.preventDefault(); const m = ch.dataset.m;
+  if (active.has(m) && active.size > 1) { active.delete(m); ch.classList.add('off'); } else { active.add(m); ch.classList.remove('off'); }
+  drawCurve();
+}));
+$('f-rule').innerHTML = '<option value="all">все 7 правил</option>' + D.rules.map(r => `<option value="${r}">${D.rule_ru[r]}</option>`).join('');
+const depths = [...new Set(D.heat.map(h => h.depth))].sort((a, b) => a - b);
+$('f-depth').innerHTML = depths.map(d => `<option value="${d}" ${d === 24 ? 'selected' : ''}>${d}</option>`).join('');
+$('f-mech').innerHTML = D.models.map(m => `<option value="${m}">${m}</option>`).join('');
+
+function drawCurve() {
+  const rule = $('f-rule').value, hist = $('f-hist').value, traces = [];
+  D.models.filter(m => active.has(m)).forEach(m => {
+    const s = D.curves.filter(c => c.model === m && c.rule === rule && c.history === hist).sort((a, b) => a.depth - b.depth);
+    const x = s.map(c => c.depth);
+    traces.push({x: x.concat([...x].reverse()), y: s.map(c => c.hi).concat(s.map(c => c.lo).reverse()), fill: 'toself',
+      fillcolor: D.colors[m] + '22', line: {width: 0}, hoverinfo: 'skip', showlegend: false, type: 'scatter'});
+    traces.push({x, y: s.map(c => c.p), name: m, mode: 'lines+markers', line: {color: D.colors[m], width: 2}, marker: {size: 8},
+      customdata: s.map(c => [c.n, c.lo, c.hi]),
+      hovertemplate: `<b>${m}</b><br>глубина %{x}<br>соблюдение %{y:.0%} (95%% ДИ %{customdata[1]:.0%}-%{customdata[2]:.0%})<br>n = %{customdata[0]}<extra></extra>`});
+  });
+  Plotly.react('p-curve', traces, baseLayout({xaxis: {title: 'глубина диалога (пар реплик до вопроса)', tickvals: depths, gridcolor: GRID},
+    yaxis: {title: 'доля соблюдения', range: [0, 1.04], tickformat: '.0%', gridcolor: GRID}, hovermode: 'closest'}), CFG);
+}
+function drawHeat() {
+  const d = +$('f-depth').value, hist = d === 0 ? 'none' : $('f-hist2').value;
+  const z = D.models.map(m => D.rules.map(r => { const h = D.heat.find(x => x.model === m && x.rule === r && x.depth === d && x.history === hist); return h ? h.p : null; }));
+  Plotly.react('p-heat', [{type: 'heatmap', z, x: D.rules.map(r => D.rule_ru[r]), y: D.models, zmin: 0, zmax: 1,
+    colorscale: [[0, '#cde2fb'], [0.5, '#5598e7'], [1, '#0d366b']], xgap: 2, ygap: 2,
+    text: z.map(r => r.map(v => v == null ? '' : Math.round(v * 100) + '%')), texttemplate: '%{text}',
+    hovertemplate: '%{y}<br>%{x}: %{z:.0%}<extra></extra>', colorbar: {tickformat: '.0%', thickness: 10}}],
+    baseLayout({margin: {l: 92, r: 10, t: 6, b: 70}, xaxis: {tickangle: -25}, yaxis: {autorange: 'reversed'}}), CFG);
+}
+function drawAttn() {
+  const P = D.points, traces = [];
+  D.models.forEach(m => {
+    const idx = P.model.map((v, i) => v === m ? i : -1).filter(i => i >= 0);
+    traces.push({type: 'scattergl', mode: 'markers', name: `${m} (наклон ${D.slopes[m]})`, x: idx.map(i => P.context_tokens[i]),
+      y: idx.map(i => P.rule_attn_rel[i]), marker: {color: D.colors[m], size: 4, opacity: 0.35},
+      customdata: idx.map(i => [P.rule[i], P.depth[i], P.compliant[i] ? 'соблюдает' : 'нарушает']),
+      hovertemplate: `<b>${m}</b><br>%{x} токенов, глубина %{customdata[1]}<br>внимание %{y:.4f}<br>%{customdata[0]}: %{customdata[2]}<extra></extra>`});
+  });
+  Plotly.react('p-attn', traces, baseLayout({xaxis: {type: 'log', title: 'длина промпта, токенов', gridcolor: GRID},
+    yaxis: {type: 'log', title: 'доля внимания к правилу', gridcolor: GRID}, legend: {orientation: 'h', y: -0.25}}), CFG);
+}
+function drawPatch() {
+  const m = $('f-mech').value, names = {layer_last: 'перенос последней позиции', layer_all: 'перенос всего хвоста (вопрос + шаблон)', noise_layer_all: 'обратный перенос (порча короткого диалога)'};
+  const dash = {layer_last: 'solid', layer_all: 'dot', noise_layer_all: 'dash'}, traces = [];
+  Object.keys(names).forEach(k => {
+    const s = D.patch.filter(p => p.model === m && p.kind === k).sort((a, b) => a.layer - b.layer);
+    traces.push({x: s.map(p => p.layer), y: s.map(p => p.mean), name: names[k], mode: 'lines+markers',
+      line: {color: D.colors[m], width: 2, dash: dash[k]}, marker: {size: 6},
+      hovertemplate: `слой %{x}<br>эффект %{y:.2f}<br>пар: ${s.length ? s[0].pairs : 0}<extra>${names[k]}</extra>`});
+  });
+  const shapes = m === 'gemma3-1b' ? [5, 11, 17, 23].map(g => ({type: 'line', x0: g, x1: g, y0: -0.1, y1: 1.1, line: {color: '#b42318', width: 1, dash: 'dot'}})) : [];
+  Plotly.react('p-patch', traces, baseLayout({xaxis: {title: 'слой', gridcolor: GRID}, yaxis: {title: 'нормированный эффект', range: [-0.15, 1.15], gridcolor: GRID}, shapes}), CFG);
+  $('i-patch').textContent = I.patch_by_model[m];
+}
+function drawFix() {
+  const order = ['без вмешательства', 'напоминание в промпте', 'steering-вектор', 'усиление top-16 голов', 'усиление 16 случайных голов', 'усиление всех голов'];
+  const traces = D.models.map(m => {
+    const s = order.map(c => D.interv.find(r => r['модель'] === m && r['условие'] === c));
+    return {type: 'bar', name: m, x: order, y: s.map(r => r['доля соблюдения']), marker: {color: D.colors[m], line: {color: '#fcfcfb', width: 2}},
+      error_y: {type: 'data', symmetric: false, array: s.map(r => r['ДИ 97.5%'] - r['доля соблюдения']), arrayminus: s.map(r => r['доля соблюдения'] - r['ДИ 2.5%']), color: '#52514e', thickness: 1, width: 3},
+      customdata: s.map(r => [r['прирост'], r['p (Холм)'], r['distinct-2']]),
+      hovertemplate: `<b>${m}</b><br>%{x}<br>соблюдение %{y:.0%}<br>прирост к без вмешательства %{customdata[0]:+.0%}<br>p (Холм) %{customdata[1]:.3g}<br>distinct-2 %{customdata[2]:.2f}<extra></extra>`};
+  });
+  Plotly.react('p-fix', traces, baseLayout({barmode: 'group', bargap: 0.25, yaxis: {title: 'доля соблюдения, глубина 24', range: [0, 1], tickformat: '.0%', gridcolor: GRID}, xaxis: {tickangle: -10}}), CFG);
+  $('fix-table').innerHTML = table(D.interv, ['модель', 'условие', 'n', 'доля соблюдения', 'ДИ 2.5%', 'ДИ 97.5%', 'прирост', 'distinct-2', 'NLL ответа', 'p (Холм)']);
+}
+function table(rows, cols) {
+  return '<table><thead><tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + cols.map(c => {
+    const v = r[c]; const isNum = typeof v === 'number';
+    return `<td class="${isNum ? 'num' : ''}">${isNum ? (c.startsWith('p') ? fp(v) : (Math.abs(v) < 1.5 && !Number.isInteger(v) ? f3(v) : v)) : (v ?? '-')}</td>`;
+  }).join('') + '</tr>').join('') + '</tbody></table>';
+}
+function drawClf() {
+  const rows = D.clf;
+  Plotly.react('p-clf', ['ROC-AUC', 'F1'].map((metric, j) => ({type: 'bar', orientation: 'h', name: metric, y: rows.map(r => r['модель']), x: rows.map(r => r[metric]),
+    marker: {color: j === 0 ? '#2a78d6' : '#9ec5f4', line: {color: '#fcfcfb', width: 2}}, hovertemplate: `%{y}<br>${metric} %{x:.3f}<extra></extra>`})),
+    baseLayout({barmode: 'group', margin: {l: 230, r: 10, t: 6, b: 40}, xaxis: {range: [0, 1], gridcolor: GRID}, yaxis: {autorange: 'reversed'}}), CFG);
+  $('reg-table').innerHTML = table(D.reg, ['model', 'MAE', 'RMSE', 'R²']);
+}
+$('tests-table').innerHTML = table(D.tests_view, Object.keys(D.tests_view[0]));
+['f-rule', 'f-hist'].forEach(id => $(id).addEventListener('change', drawCurve));
+['f-depth', 'f-hist2'].forEach(id => $(id).addEventListener('change', drawHeat));
+$('f-mech').addEventListener('change', drawPatch);
+drawCurve(); drawHeat(); drawAttn(); drawPatch(); drawFix(); drawClf();
+</script>
+</body>
+</html>
