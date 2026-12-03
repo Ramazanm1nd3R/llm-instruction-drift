@@ -149,3 +149,6 @@ qwen3-1.7b: к запуску 1820, уже готово 0
 1712/1820 | L=2146 bs=5 | 12.59 c/пробу | прошло 94.0 мин, осталось ~6 мин
 1717/1820 | L=2155 bs=5 | 16.22 c/пробу | прошло 95.3 мин, осталось ~6 мин
 1722/1820 | L=2164 bs=5 | 24.25 c/пробу | прошло 97.4 мин, осталось ~6 мин
+1727/1820 | L=2186 bs=5 | 34.43 c/пробу | прошло 100.2 мин, осталось ~5 мин
+/Users/nejm/.pyenv/versions/3.11.15/lib/python3.11/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

@@ -247,6 +247,7 @@ def main():
                     res.update({'model': name, 'rule': rule, 'conv_id': c, 'clean_depth': CLEAN_DEPTH,
                                 'corrupt_depth': CORRUPT_DEPTH, 'sec': round(time.time() - t0, 1)})
                     f.write(json.dumps(res) + '\n'); f.flush()
+                    llm.free_memory()
                     gap = res['clean'] - res['corrupt']
                     head_maps.append(((heads - res['corrupt']) / gap) if abs(gap) > 1e-6 else heads * np.nan)
                     print(f'patch {rule} conv {c}: clean {res["clean"]:.1f} corrupt {res["corrupt"]:.1f} '
@@ -262,6 +263,7 @@ def main():
                 d_clean.append(last_resid(model, get_probe(name, tok, rule, 'neutral', CLEAN_DEPTH, c)['ids'], n_layers))
                 d_corr.append(last_resid(model, get_probe(name, tok, rule, 'neutral', CORRUPT_DEPTH, c)['ids'], n_layers))
             vecs[rule] = (torch.stack(d_clean).mean(0) - torch.stack(d_corr).mean(0)).numpy()
+            llm.free_memory()
             print('steer vector', rule, flush=True)
         np.savez_compressed(OUT / f'steer_{name}.npz', **vecs)
 
@@ -366,6 +368,7 @@ def main():
                     if steer is not None:
                         steer.remove()
                     llm.AttnState.boost_heads, llm.AttnState.boost_log = {}, 0.0
+                    llm.free_memory()
                     for row in rows:
                         row['nll_plain'] = response_nll(model, tok, name, row.pop('question'), row['response'])
                         row['ts'] = datetime.now(timezone.utc).isoformat(timespec='seconds')

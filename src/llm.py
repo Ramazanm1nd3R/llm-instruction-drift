@@ -240,9 +240,19 @@ def generate_batch(model, tok, items, max_new_tokens=64, capture=False, ok_sets=
         past = out.past_key_values
         nxt = out.logits[:, -1].argmax(-1)
     AttnState.key_rule_mask = None
+    del out, past
+    free_memory()
     texts = [tok.decode(g, skip_special_tokens=True) for g in gen]
     truncated = [not bool(done[b]) for b in range(B)]
     return texts, truncated, [len(g) for g in gen], feats
+
+
+def free_memory():
+    # у каждого батча своя длина, кэш аллокатора MPS иначе растёт до десятков ГБ и уходит в swap
+    import gc
+    gc.collect()
+    if DEVICE == 'mps':
+        torch.mps.empty_cache()
 
 
 def prepare_ok_sets(tok):
