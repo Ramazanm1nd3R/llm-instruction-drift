@@ -1,0 +1,11 @@
+{
+ "rows": 1820,
+ "duplicates": 0,
+ "empty": 0,
+ "truncated": 1126,
+ "time_outliers": 15,
+ "structural_na_share": 0.2857142857142857,
+ "per_model": {
+  "gemma3-1b": 1820
+ }
+}
