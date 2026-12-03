@@ -1,12 +1,12 @@
 {
- "rows": 3512,
+ "rows": 3522,
  "duplicates": 0,
  "empty": 0,
- "truncated": 1618,
- "time_outliers": 287,
- "structural_na_share": 0.2907175398633257,
+ "truncated": 1621,
+ "time_outliers": 297,
+ "structural_na_share": 0.29102782509937536,
  "per_model": {
-  "qwen3-1.7b": 1692,
+  "qwen3-1.7b": 1702,
   "gemma3-1b": 1820
  }
 }

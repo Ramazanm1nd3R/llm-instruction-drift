@@ -222,3 +222,7 @@ err.sort_values('ошибок', ascending=False).head(8)
 clf_metrics.to_csv(PROCESSED / 'clf_metrics.csv')
 reg_metrics.to_csv(PROCESSED / 'reg_metrics.csv')
 pd.Series(slope).to_csv(PROCESSED / 'attn_decay_slopes.csv')
+pd.Series({'n': int(ols.nobs), 'r2': ols.rsquared, 'adj_r2': ols.rsquared_adj, **{f'vif_{k}': v for k, v in vif.items()},
+           'rule_threshold': best_t, 'best_model': best_name,
+           **{f'cv_auc_{k}': v[0] for k, v in cv_scores.items()}}).to_csv(PROCESSED / 'model_extra.csv')
+err.to_csv(PROCESSED / 'clf_errors.csv')

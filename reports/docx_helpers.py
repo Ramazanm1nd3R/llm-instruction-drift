@@ -160,6 +160,10 @@ class Report:
         return self.tab_n
 
     def save(self, path, title, author):
+        # Word обновит оглавление и номера страниц при открытии
+        settings = self.doc.settings.element
+        upd = OxmlElement('w:updateFields'); upd.set(qn('w:val'), 'true')
+        settings.append(upd)
         cp = self.doc.core_properties
         cp.title, cp.author, cp.last_modified_by = title, author, author
         cp.comments, cp.subject, cp.keywords = '', '', ''

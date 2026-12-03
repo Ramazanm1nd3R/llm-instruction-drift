@@ -1,0 +1,15 @@
+model,rule,n,ошибок,нарушений
+gemma3-1b,bullets,65,0.26,0.68
+gemma3-1b,json,65,0.0,0.25
+gemma3-1b,lowercase,65,0.17,0.77
+gemma3-1b,no_comma,65,0.4,0.49
+gemma3-1b,prefix,65,0.03,0.34
+gemma3-1b,uppercase,65,0.09,0.89
+gemma3-1b,word_limit,65,0.22,0.52
+qwen3-1.7b,bullets,60,0.15,0.18
+qwen3-1.7b,json,59,0.07,0.29
+qwen3-1.7b,lowercase,61,0.02,0.0
+qwen3-1.7b,no_comma,65,0.45,0.75
+qwen3-1.7b,prefix,60,0.1,0.25
+qwen3-1.7b,uppercase,58,0.07,0.07
+qwen3-1.7b,word_limit,64,0.08,0.08

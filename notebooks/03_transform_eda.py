@@ -241,4 +241,9 @@ plt.show()
 
 # %%
 df.to_csv(PROCESSED / 'probes_features.csv', index=False)
+by_depth.to_csv(PROCESSED / 'compliance_by_depth.csv')
+base.to_csv(PROCESSED / 'compliance_rule_d0.csv')
+pivot.to_csv(PROCESSED / 'compliance_rule_d24.csv')
+pd.Series(slopes).to_csv(PROCESSED / 'eda_slopes.csv')
+corr.to_csv(PROCESSED / 'corr_spearman.csv')
 print('сохранено:', df.shape)
