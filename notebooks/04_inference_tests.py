@@ -64,6 +64,7 @@ neutral = df[df['history'] == 'neutral']
 rows = []
 for m in MODELS:
     w = neutral[neutral['model'] == m].pivot_table(index=['rule', 'conv_id'], columns='depth', values='compliant').reset_index()
+    w = w.dropna(subset=[1, 24])
     t = paired_table(w[1], w[24])
     res = mcnemar(t, exact=True)
     lo, hi = cluster_bootstrap_diff(w, 1, 24)
@@ -90,6 +91,7 @@ deep = df[df['depth'] == 24]
 rows = []
 for m in MODELS:
     w = deep[deep['model'] == m].pivot_table(index=['rule', 'conv_id'], columns='history', values='compliant', observed=True).reset_index()
+    w = w.dropna(subset=['neutral', 'compliant'])
     t = paired_table(w['neutral'], w['compliant'])
     res = mcnemar(t, exact=True)
     lo, hi = cluster_bootstrap_diff(w, 'neutral', 'compliant')
