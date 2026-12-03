@@ -9,7 +9,7 @@ import pandas as pd
 from plotly.offline import get_plotlyjs
 
 ROOT = Path(__file__).resolve().parents[1]
-TEAM = 'Команда: [ФИО участника 1], [ФИО участника 2], [ФИО участника 3] · группа [группа] · 03.12.2026'
+TEAM = 'Команда: Ospan Ramazan, Kuzhakhmetov Dias, Zhanabayeva Gulasyl · группа IT2-2310 · 03.12.2026'
 RUNS = ROOT / 'data' / 'raw' / 'runs'
 P = ROOT / 'data' / 'processed'
 ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']

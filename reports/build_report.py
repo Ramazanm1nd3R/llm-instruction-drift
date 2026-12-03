@@ -11,9 +11,8 @@ from docx_helpers import Report
 ROOT = Path(__file__).resolve().parents[1]
 P, RUNS, FIG = ROOT / 'data' / 'processed', ROOT / 'data' / 'raw' / 'runs', ROOT / 'reports' / 'figures'
 ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
-TEAM = ['[ФИО участника 1]', '[ФИО участника 2]', '[ФИО участника 3]']
-GROUP = '[группа]'
-EMAILS = '[email участников]'
+TEAM = ['Ospan Ramazan', 'Kuzhakhmetov Dias', 'Zhanabayeva Gulasyl']
+GROUP = 'IT2-2310'
 
 
 def pct(x, d=0):
@@ -124,7 +123,6 @@ for _ in range(5):
     r.p('', indent=False)
 r.p('Выполнили: ' + ', '.join(TEAM), align='left', indent=False)
 r.p(f'Группа: {GROUP}', align='left', indent=False)
-r.p(f'Email: {EMAILS}', align='left', indent=False)
 r.p('Дата сдачи: 03.12.2026', align='left', indent=False)
 r.p('Источники данных: databricks-dolly-15k (Databricks, 2023, CC BY-SA 3.0); собственные измерения на моделях '
     'Qwen3-1.7B, Llama-3.2-1B-Instruct, Gemma-3-1B-it из реестра Ollama (логи эксперимента, data/raw/runs).',

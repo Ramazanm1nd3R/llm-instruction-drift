@@ -19,8 +19,8 @@ sys.path.insert(0, str(ROOT / 'dashboard'))
 from build_dashboard import P, RULE_RU, build_data  # noqa: E402
 
 REPO = 'https://github.com/Ramazanm1nd3R/llm-instruction-drift'
-TEAM = ['[ФИО участника 1]', '[ФИО участника 2]', '[ФИО участника 3]']
-GROUP = '[группа]'
+TEAM = ['Ospan Ramazan', 'Kuzhakhmetov Dias', 'Zhanabayeva Gulasyl']
+GROUP = 'IT2-2310'
 DATE = '04.12.2026'
 SHORT = {'qwen3-1.7b': 'Qwen3', 'llama3.2-1b': 'Llama 3.2', 'gemma3-1b': 'Gemma 3'}
 
@@ -95,7 +95,7 @@ def texts(d):
     fix_title = (f'Найденные головы помогают {" и ".join(helped)}, случайные — '
                  + ('ни одной модели' if not rand_helped else ', '.join(rand_helped)))
     T = {
-        'team': ', '.join(TEAM), 'group': GROUP, 'date': DATE, 'repo': REPO, 'repo_short': REPO.replace('https://', ''),
+        'team': ', '.join(TEAM), 'team_lines': '<br>'.join(TEAM), 'group': GROUP, 'date': DATE, 'repo': REPO, 'repo_short': REPO.replace('https://', ''),
         'n_probes': thou(d['n_probes']), 'raw_rows': thou(d['dolly']['raw_rows']),
         'clean_rows': thou(d['dolly']['clean_rows']), 'truncated': thou(d['clean']['truncated']),
         'time_outliers': str(d['clean']['time_outliers']),
