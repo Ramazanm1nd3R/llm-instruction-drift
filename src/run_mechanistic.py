@@ -293,7 +293,10 @@ def main():
         for r in (json.loads(l) for l in (OUT / f'patch_{name}.jsonl').read_text().splitlines()):
             gap = r['clean'] - r['corrupt']
             layer_eff.append((np.array(r['layer_last']) - r['corrupt']) / gap)
-        steer_layer = int(np.argmax(np.nanmean(layer_eff, 0)))
+        # слой, где информация о правиле впервые приходит на позицию ответа (эффект патча >= 0.5).
+        # максимум брать нельзя: на последнем слое перенос состояния = перенос готового ответа, это правка логитов
+        mean_eff = np.nanmean(layer_eff, 0)
+        steer_layer = int(np.argmax(mean_eff >= 0.5)) if (mean_eff >= 0.5).any() else int(np.argmax(mean_eff))
         vecs = np.load(OUT / f'steer_{name}.npz')
         ok_sets = llm.prepare_ok_sets(tok)
         # калибровка силы вмешательств на discovery-сценариях 0-5 (отложенные 20-39 не трогаем)
