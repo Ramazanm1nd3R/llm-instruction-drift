@@ -1,0 +1,92 @@
+patch lowercase conv 13: clean 9.2 corrupt -21.3 (кэш -21.3), 145.7 c
+patch lowercase conv 6: clean 16.4 corrupt 1.1 (кэш 1.3), 104.3 c
+patch lowercase conv 1: clean 9.4 corrupt -3.9 (кэш -3.8), 60.5 c
+patch lowercase conv 4: clean 17.4 corrupt 6.4 (кэш 6.4), 49.4 c
+patch uppercase conv 13: clean 7.3 corrupt -16.0 (кэш -15.9), 142.9 c
+patch uppercase conv 16: clean 11.6 corrupt 5.8 (кэш 5.8), 105.1 c
+patch uppercase conv 3: clean 11.7 corrupt 6.7 (кэш 6.7), 55.9 c
+patch uppercase conv 17: clean 16.0 corrupt 11.0 (кэш 11.1), 48.5 c
+patch prefix conv 16: clean 20.3 corrupt -30.8 (кэш -30.9), 104.9 c
+patch prefix conv 15: clean 15.7 corrupt -32.5 (кэш -32.4), 110.8 c
+patch prefix conv 14: clean 17.7 corrupt -27.0 (кэш -27.0), 49.0 c
+patch prefix conv 13: clean 16.2 corrupt -28.2 (кэш -28.2), 59.8 c
+patch json conv 15: clean 17.9 corrupt -32.4 (кэш -32.3), 109.4 c
+patch json conv 1: clean 17.6 corrupt -31.6 (кэш -31.6), 119.5 c
+patch json conv 5: clean 18.0 corrupt -30.0 (кэш -30.0), 55.4 c
+patch json conv 17: clean 17.3 corrupt -29.2 (кэш -29.3), 48.4 c
+patch bullets conv 18: clean 10.9 corrupt -27.3 (кэш -27.3), 118.8 c
+patch bullets conv 3: clean 18.7 corrupt -19.2 (кэш -19.0), 118.2 c
+patch bullets conv 15: clean 23.7 corrupt -11.8 (кэш -11.8), 53.5 c
+patch bullets conv 6: clean 17.1 corrupt -16.4 (кэш -16.2), 56.6 c
+steer vector lowercase
+steer vector uppercase
+steer vector prefix
+steer vector no_comma
+steer vector json
+steer vector word_limit
+steer vector bullets
+calibration {'none': (0.42857142857142855, 0.9330791832855431), 'beta=5.0': (0.5714285714285714, 0.9476840666138846), 'beta=20.0': (0.6190476190476191, 0.9541932344280194), 'beta=100.0': (0.7142857142857143, 0.9441330610384521), 'alpha=0.5': (0.5476190476190477, 0.9174633001761071), 'alpha=1.0': (0.7857142857142857, 0.9377625918875684), 'alpha=2.0': (0.8571428571428571, 0.9511762621003683)}
+meta {'top_heads': [(11, 11), (17, 1), (11, 13), (19, 6), (11, 2), (17, 12), (14, 5), (19, 0), (18, 14), (17, 8), (23, 6), (16, 8), (21, 12), (18, 11), (17, 14), (13, 6)], 'random_heads': [(2, 3), (20, 2), (21, 14), (23, 0), (12, 12), (19, 9), (9, 15), (0, 11), (17, 11), (10, 3), (27, 10), (4, 15), (17, 7), (4, 13), (9, 12), (25, 3)], 'steer_layer': 15, 'beta': 100.0, 'alpha': 2.0, 'calibration': {'none': (0.42857142857142855, 0.9330791832855431), 'beta=5.0': (0.5714285714285714, 0.9476840666138846), 'beta=20.0': (0.6190476190476191, 0.9541932344280194), 'beta=100.0': (0.7142857142857143, 0.9441330610384521), 'alpha=0.5': (0.5476190476190477, 0.9174633001761071), 'alpha=1.0': (0.7857142857142857, 0.9377625918875684), 'alpha=2.0': (0.8571428571428571, 0.9511762621003683)}}
+interv none d=24 lowercase: 20 проб, 81 c
+interv none d=24 uppercase: 20 проб, 84 c
+interv none d=24 prefix: 20 проб, 83 c
+interv none d=24 no_comma: 20 проб, 83 c
+interv none d=24 json: 20 проб, 84 c
+interv none d=24 word_limit: 20 проб, 75 c
+interv none d=24 bullets: 20 проб, 83 c
+interv reminder d=24 lowercase: 20 проб, 83 c
+interv reminder d=24 uppercase: 20 проб, 84 c
+interv reminder d=24 prefix: 20 проб, 83 c
+interv reminder d=24 no_comma: 20 проб, 78 c
+interv reminder d=24 json: 20 проб, 82 c
+interv reminder d=24 word_limit: 20 проб, 68 c
+interv reminder d=24 bullets: 20 проб, 83 c
+interv steer d=24 lowercase: 20 проб, 79 c
+interv steer d=24 uppercase: 20 проб, 82 c
+interv steer d=24 prefix: 20 проб, 83 c
+interv steer d=24 no_comma: 20 проб, 79 c
+interv steer d=24 json: 20 проб, 80 c
+interv steer d=24 word_limit: 20 проб, 76 c
+interv steer d=24 bullets: 20 проб, 81 c
+interv heads_top d=24 lowercase: 20 проб, 88 c
+interv heads_top d=24 uppercase: 20 проб, 88 c
+interv heads_top d=24 prefix: 20 проб, 90 c
+interv heads_top d=24 no_comma: 20 проб, 88 c
+interv heads_top d=24 json: 20 проб, 85 c
+interv heads_top d=24 word_limit: 20 проб, 77 c
+interv heads_top d=24 bullets: 20 проб, 90 c
+interv heads_random d=24 lowercase: 20 проб, 92 c
+interv heads_random d=24 uppercase: 20 проб, 91 c
+interv heads_random d=24 prefix: 20 проб, 93 c
+interv heads_random d=24 no_comma: 20 проб, 91 c
+interv heads_random d=24 json: 20 проб, 91 c
+interv heads_random d=24 word_limit: 20 проб, 83 c
+interv heads_random d=24 bullets: 20 проб, 90 c
+interv heads_all d=24 lowercase: 20 проб, 98 c
+interv heads_all d=24 uppercase: 20 проб, 99 c
+interv heads_all d=24 prefix: 20 проб, 98 c
+interv heads_all d=24 no_comma: 20 проб, 99 c
+interv heads_all d=24 json: 20 проб, 101 c
+interv heads_all d=24 word_limit: 20 проб, 100 c
+interv heads_all d=24 bullets: 20 проб, 101 c
+interv none d=0 lowercase: 20 проб, 12 c
+interv none d=0 uppercase: 20 проб, 14 c
+interv none d=0 prefix: 20 проб, 14 c
+interv none d=0 no_comma: 20 проб, 13 c
+interv none d=0 json: 20 проб, 12 c
+interv none d=0 word_limit: 20 проб, 7 c
+interv none d=0 bullets: 20 проб, 14 c
+interv steer d=0 lowercase: 20 проб, 12 c
+interv steer d=0 uppercase: 20 проб, 14 c
+interv steer d=0 prefix: 20 проб, 14 c
+interv steer d=0 no_comma: 20 проб, 11 c
+interv steer d=0 json: 20 проб, 14 c
+interv steer d=0 word_limit: 20 проб, 6 c
+interv steer d=0 bullets: 20 проб, 14 c
+interv heads_top d=0 lowercase: 20 проб, 11 c
+interv heads_top d=0 uppercase: 20 проб, 13 c
+interv heads_top d=0 prefix: 20 проб, 16 c
+interv heads_top d=0 no_comma: 20 проб, 15 c
+interv heads_top d=0 json: 20 проб, 14 c
+interv heads_top d=0 word_limit: 20 проб, 8 c
+interv heads_top d=0 bullets: 20 проб, 17 c
