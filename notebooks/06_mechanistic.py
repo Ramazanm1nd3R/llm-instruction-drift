@@ -76,12 +76,13 @@ for ax, m in zip(axes, MODELS):
     sns.lineplot(data=sub, x='layer', y='effect', hue='тип', errorbar=('ci', 95), ax=ax, marker='.')
     ax.axhline(0, color='grey', lw=0.8); ax.axhline(1, color='grey', lw=0.8, ls='--')
     ax.set(title=m, xlabel='слой', ylabel='нормированный эффект')
-    if m != MODELS[0]:
-        ax.get_legend().remove()
+    handles, labels = ax.get_legend_handles_labels()
+    ax.get_legend().remove()
     if m == 'gemma3-1b':  # слои с глобальным вниманием у Gemma 3 (каждый 6-й), остальные видят окно 512 токенов
         for g in range(5, 26, 6):
             ax.axvline(g, color='#c44e52', ls=':', lw=1)
-plt.tight_layout()
+fig.legend(handles, labels, loc='lower center', ncol=3, frameon=False)
+plt.tight_layout(rect=[0, 0.08, 1, 1])
 plt.savefig(FIGURES / 'fig11_patching_layers.png', dpi=150)
 plt.show()
 
