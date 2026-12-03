@@ -51,6 +51,7 @@
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px;
           font-size: 13px; cursor: pointer; user-select: none; background: var(--surface-1); }
   .chip input { display: none; }
+  #model-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
   .chip.off { opacity: .45; }
   .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
   .plot { width: 100%; height: 360px; }
@@ -221,7 +222,7 @@ document.querySelectorAll('.chip').forEach(ch => ch.addEventListener('click', e 
 $('f-rule').innerHTML = '<option value="all">все 7 правил</option>' + D.rules.map(r => `<option value="${r}">${D.rule_ru[r]}</option>`).join('');
 const depths = [...new Set(D.heat.map(h => h.depth))].sort((a, b) => a - b);
 $('f-depth').innerHTML = depths.map(d => `<option value="${d}" ${d === 24 ? 'selected' : ''}>${d}</option>`).join('');
-$('f-mech').innerHTML = D.models.map(m => `<option value="${m}">${m}</option>`).join('');
+$('f-mech').innerHTML = D.mech_models.map(m => `<option value="${m}">${m}</option>`).join('');
 
 function drawCurve() {
   const rule = $('f-rule').value, hist = $('f-hist').value, traces = [];
@@ -229,7 +230,7 @@ function drawCurve() {
     const s = D.curves.filter(c => c.model === m && c.rule === rule && c.history === hist).sort((a, b) => a.depth - b.depth);
     const x = s.map(c => c.depth);
     traces.push({x: x.concat([...x].reverse()), y: s.map(c => c.hi).concat(s.map(c => c.lo).reverse()), fill: 'toself',
-      fillcolor: D.colors[m] + '22', line: {width: 0}, hoverinfo: 'skip', showlegend: false, type: 'scatter'});
+      fillcolor: D.colors[m] + '22', line: {width: 0}, mode: 'lines', hoverinfo: 'skip', showlegend: false, type: 'scatter'});
     traces.push({x, y: s.map(c => c.p), name: m, mode: 'lines+markers', line: {color: D.colors[m], width: 2}, marker: {size: 8},
       customdata: s.map(c => [c.n, c.lo, c.hi]),
       hovertemplate: `<b>${m}</b><br>глубина %{x}<br>соблюдение %{y:.0%} (95%% ДИ %{customdata[1]:.0%}-%{customdata[2]:.0%})<br>n = %{customdata[0]}<extra></extra>`});
@@ -244,7 +245,7 @@ function drawHeat() {
     colorscale: [[0, '#cde2fb'], [0.5, '#5598e7'], [1, '#0d366b']], xgap: 2, ygap: 2,
     text: z.map(r => r.map(v => v == null ? '' : Math.round(v * 100) + '%')), texttemplate: '%{text}',
     hovertemplate: '%{y}<br>%{x}: %{z:.0%}<extra></extra>', colorbar: {tickformat: '.0%', thickness: 10}}],
-    baseLayout({margin: {l: 92, r: 10, t: 6, b: 70}, xaxis: {tickangle: -25}, yaxis: {autorange: 'reversed'}}), CFG);
+    baseLayout({margin: {l: 92, r: 10, t: 6, b: 100}, xaxis: {tickangle: -25}, yaxis: {autorange: 'reversed'}}), CFG);
 }
 function drawAttn() {
   const P = D.points, traces = [];
@@ -259,6 +260,7 @@ function drawAttn() {
     yaxis: {type: 'log', title: 'доля внимания к правилу', gridcolor: GRID}, legend: {orientation: 'h', y: -0.25}}), CFG);
 }
 function drawPatch() {
+  if (!D.mech_models.length) { $('p-patch').innerHTML = '<p class="muted">Ещё считается.</p>'; $('i-patch').textContent = I.i_patch; return; }
   const m = $('f-mech').value, names = {layer_last: 'перенос последней позиции', layer_all: 'перенос всего хвоста (вопрос + шаблон)', noise_layer_all: 'обратный перенос (порча короткого диалога)'};
   const dash = {layer_last: 'solid', layer_all: 'dot', noise_layer_all: 'dash'}, traces = [];
   Object.keys(names).forEach(k => {
@@ -269,11 +271,12 @@ function drawPatch() {
   });
   const shapes = m === 'gemma3-1b' ? [5, 11, 17, 23].map(g => ({type: 'line', x0: g, x1: g, y0: -0.1, y1: 1.1, line: {color: '#b42318', width: 1, dash: 'dot'}})) : [];
   Plotly.react('p-patch', traces, baseLayout({xaxis: {title: 'слой', gridcolor: GRID}, yaxis: {title: 'нормированный эффект', range: [-0.15, 1.15], gridcolor: GRID}, shapes}), CFG);
-  $('i-patch').textContent = I.patch_by_model[m];
+  $('i-patch').textContent = I.i_patch + ' ' + (I.patch_by_model[m] || '');
 }
 function drawFix() {
   const order = ['без вмешательства', 'напоминание в промпте', 'steering-вектор', 'усиление top-16 голов', 'усиление 16 случайных голов', 'усиление всех голов'];
-  const traces = D.models.map(m => {
+  if (!D.mech_models.length) { $('p-fix').innerHTML = '<p class="muted">Ещё считается.</p>'; return; }
+  const traces = D.mech_models.map(m => {
     const s = order.map(c => D.interv.find(r => r['модель'] === m && r['условие'] === c));
     return {type: 'bar', name: m, x: order, y: s.map(r => r['доля соблюдения']), marker: {color: D.colors[m], line: {color: '#fcfcfb', width: 2}},
       error_y: {type: 'data', symmetric: false, array: s.map(r => r['ДИ 97.5%'] - r['доля соблюдения']), arrayminus: s.map(r => r['доля соблюдения'] - r['ДИ 2.5%']), color: '#52514e', thickness: 1, width: 3},
@@ -293,7 +296,7 @@ function drawClf() {
   const rows = D.clf;
   Plotly.react('p-clf', ['ROC-AUC', 'F1'].map((metric, j) => ({type: 'bar', orientation: 'h', name: metric, y: rows.map(r => r['модель']), x: rows.map(r => r[metric]),
     marker: {color: j === 0 ? '#2a78d6' : '#9ec5f4', line: {color: '#fcfcfb', width: 2}}, hovertemplate: `%{y}<br>${metric} %{x:.3f}<extra></extra>`})),
-    baseLayout({barmode: 'group', margin: {l: 230, r: 10, t: 6, b: 40}, xaxis: {range: [0, 1], gridcolor: GRID}, yaxis: {autorange: 'reversed'}}), CFG);
+    baseLayout({barmode: 'group', margin: {l: 270, r: 10, t: 6, b: 40}, xaxis: {range: [0, 1], gridcolor: GRID}, yaxis: {autorange: 'reversed'}}), CFG);
   $('reg-table').innerHTML = table(D.reg, ['model', 'MAE', 'RMSE', 'R²']);
 }
 $('tests-table').innerHTML = table(D.tests_view, Object.keys(D.tests_view[0]));
