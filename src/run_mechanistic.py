@@ -128,9 +128,15 @@ def patching_pair(model, tok, clean, corrupt, ok_mask, n_layers, n_heads, head_d
     tail = torch.tensor([tail_k], device=llm.DEVICE)
     pos = torch.arange(s_corr, s_corr + T, device=llm.DEVICE)[None]
 
+    # у моделей без скользящего окна кэш после прогона хвоста просто обрезается назад (быстро),
+    # у Gemma 3 окно в 512 токенов выталкивает старые ключи, поэтому там копия кэша на каждый прогон
+    sliding = bool(getattr(model.config, 'sliding_window', None)) and 'gemma' in model.config.model_type
+
     def run_tail():
-        cache = copy.deepcopy(base)
+        cache = copy.deepcopy(base) if sliding else base
         out = model(input_ids=tail, position_ids=pos, cache=cache, use_cache=True)
+        if not sliding:
+            base.crop(-T)  # в transformers 5: отрицательное число = сколько токенов срезать с конца
         return logodds(out.logits[0, -1], ok_mask)
 
     patcher = Patcher(model)
@@ -165,6 +171,8 @@ def patching_pair(model, tok, clean, corrupt, ok_mask, n_layers, n_heads, head_d
                 patcher.head(l, h, head_dim, all_pos, vals)
                 heads[l, h] = run_tail()
                 patcher.clear()
+    # самопроверка: после сотен прогонов кэш префикса не испорчен
+    res['corrupt_cached_after'] = run_tail()
     return res, heads
 
 
@@ -202,7 +210,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--model', required=True, choices=list(llm.MODELS))
     ap.add_argument('--stage', default='all', choices=['patch', 'steer', 'interv', 'all'])
-    ap.add_argument('--max-pairs', type=int, default=6, help='пар на правило для патчинга')
+    ap.add_argument('--max-pairs', type=int, default=4, help='пар на правило для патчинга')
     ap.add_argument('--top-k', type=int, default=16)
     ap.add_argument('--beta', type=float, default=20.0)
     ap.add_argument('--alpha', type=float, default=1.0)
