@@ -174,7 +174,7 @@ def insights(df, out, MODELS, MECH):
             'Ответы до 64 токенов: правила «на весь ответ» проверяются по началу ответа.',
             'История синтетическая (пары Dolly), не настоящие разговоры с этой моделью.',
         ],
-        'repo': 'Код, данные и инструкция по воспроизведению: папка проекта final-project-llm-drift (README.md). Все числа на странице читаются из data/processed.',
+        'repo': 'Код, данные и инструкция по воспроизведению: <a href="https://github.com/Ramazanm1nd3R/llm-instruction-drift">github.com/Ramazanm1nd3R/llm-instruction-drift</a> (README.md). Все числа на странице читаются из data/processed.',
     }
     if MECH:
         lay = pd.read_csv(P / 'patching_layers.csv', index_col=0)

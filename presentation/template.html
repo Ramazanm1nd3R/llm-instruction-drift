@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Почему маленькие LLM забывают правила в длинном диалоге</title>
+<style>
+/* === FONTS (встроены в файл: Unbounded, Golos Text, JetBrains Mono, OFL) === */
+/*FONTS*/
+
+/* === THEME: бумага лабораторного журнала + маркер-выделитель ===
+   Цвета моделей фиксированы и совпадают с отчётом и дэшбордом. */
+:root {
+  --stage-bg: #d9d3c6;
+  --slide-bg: #f3efe6;
+  --paper: #f3efe6;
+  --card: #fbf9f4;
+  --ink: #1b1a17;
+  --ink-2: #47433c;
+  --muted: #7a7469;
+  --line: #ddd6c7;
+  --grid: #e6e0d3;
+  --hl: #f6d955;
+  --qwen: #2a78d6;
+  --llama: #eb6834;
+  --gemma: #1baf7a;
+  --f-display: 'Unbounded', 'Golos Text', sans-serif;
+  --f-body: 'Golos Text', sans-serif;
+  --f-mono: 'JetBrains Mono', monospace;
+  --pad-x: 112px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE: MANDATORY BASE STYLES (viewport-base.css) === */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--slide-bg, #fff); }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; display: block; visibility: hidden; opacity: 0; pointer-events: none; background: var(--slide-bg, #fff); }
+.slide.active, .slide.visible { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+.deck-controls { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; }
+@media print {
+  html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+  .deck-viewport { position: static; overflow: visible; background: #fff; }
+  .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+  .slide { position: relative; display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; width: 1920px; height: 1080px; break-after: page; page-break-after: always; }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  .deck-controls { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+}
+
+/* === BASE TYPOGRAPHY === */
+body { font-family: var(--f-body); color: var(--ink); -webkit-font-smoothing: antialiased; }
+.slide {
+  /* тонкая сетка журнала */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: -1px -1px;
+  transition: opacity .5s var(--ease), visibility .5s;
+}
+.slide::before { /* поля журнала: светлая плашка под контентом, сетка видна только по краям */
+  content: ''; position: absolute; inset: 40px; background: var(--paper); border-radius: 6px; z-index: 0;
+}
+.slide > * { position: relative; z-index: 1; }
+.inner { position: absolute; inset: 72px var(--pad-x) 92px var(--pad-x); display: flex; flex-direction: column; }
+.kicker { font-family: var(--f-mono); font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 18px; }
+.kicker b { color: var(--ink); font-weight: 500; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: 74px; line-height: 1.04; letter-spacing: -0.02em; }
+h2 { font-family: var(--f-display); font-weight: 700; font-size: 48px; line-height: 1.14; letter-spacing: -0.01em; max-width: 1640px; }
+h3 { font-family: var(--f-display); font-weight: 500; font-size: 26px; line-height: 1.2; margin-bottom: 12px; }
+p, li { font-size: 25px; line-height: 1.45; color: var(--ink-2); }
+.lead { font-size: 30px; line-height: 1.4; color: var(--ink-2); max-width: 1500px; }
+mark { background: linear-gradient(transparent 52%, var(--hl) 52%, var(--hl) 92%, transparent 92%); color: inherit; padding: 0 .08em; }
+.mono { font-family: var(--f-mono); }
+.muted { color: var(--muted); }
+b, strong { color: var(--ink); font-weight: 600; }
+
+/* === FOOTER: номер слайда как номер реплики в диалоге === */
+.foot { position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 52px; display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 17px; color: var(--muted); z-index: 1; }
+
+/* === COMPONENTS === */
+.card { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 30px 34px; }
+.card.ink { background: var(--ink); border-color: var(--ink); }
+.card.ink p, .card.ink h3, .card.ink li { color: #f3efe6; }
+.take { border-left: 6px solid var(--ink); padding: 6px 0 6px 26px; }
+.take .lbl { font-family: var(--f-mono); font-size: 17px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; display: block; }
+.take p { font-size: 24px; color: var(--ink); }
+.howto p { font-size: 21px; color: var(--muted); line-height: 1.45; }
+.cap-lbl { font-family: var(--f-mono); font-size: 17px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 8px; display: block; }
+.compact .card { padding: 22px 28px; }
+.compact .card p { font-size: 21px; }
+.compact .card h3 { font-size: 24px; margin-bottom: 8px; }
+.row { display: flex; gap: 40px; }
+.dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: -1px; margin-right: 10px; }
+.tag { display: inline-block; font-family: var(--f-mono); font-size: 19px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-2); margin: 0 8px 10px 0; }
+
+/* фильтры: чипы над графиком */
+.filters { display: flex; gap: 18px; align-items: center; margin: 18px 0 8px; flex-wrap: wrap; min-height: 52px; }
+.fgroup { display: flex; gap: 8px; align-items: center; }
+.fgroup .flabel { font-family: var(--f-mono); font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
+.chip { font-family: var(--f-body); font-size: 18px; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink-2); cursor: pointer; transition: all .2s var(--ease); display: inline-flex; align-items: center; gap: 8px; }
+.chip:hover { border-color: var(--ink-2); }
+.chip[aria-pressed="true"] { background: var(--ink); color: #f3efe6; border-color: var(--ink); }
+.chip .sw { width: 13px; height: 13px; border-radius: 50%; }
+.chip[aria-pressed="false"] .sw { opacity: .3; }
+
+/* графики */
+.chartwrap { position: relative; }
+svg.chart { display: block; overflow: visible; font-family: var(--f-body); }
+svg.chart text { fill: var(--ink-2); font-size: 19px; }
+svg.chart .axis-t { fill: var(--muted); font-size: 18px; font-family: var(--f-mono); }
+svg.chart .grid { stroke: var(--grid); stroke-width: 1.5; }
+svg.chart .base { stroke: var(--ink-2); stroke-width: 1.5; }
+svg.chart .lbl { font-weight: 600; fill: var(--ink); font-size: 20px; }
+svg.chart .hit { fill: transparent; cursor: crosshair; }
+svg.chart .draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.1s var(--ease) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+svg.chart .fade { opacity: 0; animation: fadein .7s var(--ease) forwards; }
+@keyframes fadein { to { opacity: 1; } }
+
+/* подсказка при наведении: внутри сцены, позиция в координатах 1920x1080 */
+#tip { position: absolute; z-index: 50; pointer-events: none; background: var(--ink); color: #f3efe6; border-radius: 10px; padding: 14px 18px; font-size: 19px; line-height: 1.45; max-width: 460px; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; box-shadow: 0 10px 30px rgba(27,26,23,.25); }
+#tip.on { opacity: 1; transform: none; }
+#tip b { color: #fff; }
+#tip .sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; }
+
+/* раскладка «график + колонка пояснений» */
+.chart-layout { display: grid; grid-template-columns: 1180px 1fr; gap: 56px; flex: 1; min-height: 0; }
+.side { display: flex; flex-direction: column; gap: 30px; padding-top: 70px; }
+
+/* === REVEAL ANIMATIONS === */
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.slide.visible .reveal.d1 { transition-delay: .08s; }
+.slide.visible .reveal.d2 { transition-delay: .18s; }
+.slide.visible .reveal.d3 { transition-delay: .28s; }
+.slide.visible .reveal.d4 { transition-delay: .38s; }
+.slide.visible .reveal.d5 { transition-delay: .48s; }
+
+/* === TITLE SLIDE: правило, которое тает строка за строкой === */
+.fading { position: absolute; right: 40px; top: 40px; bottom: 40px; width: 760px; overflow: hidden; border-radius: 0 6px 6px 0; z-index: 0; }
+.fading div { font-family: var(--f-mono); font-size: 21px; white-space: nowrap; color: var(--ink); padding: 0 40px; line-height: 44px; }
+.title-q { margin-top: 36px; max-width: 1000px; }
+.title-q p { font-size: 27px; color: var(--ink); }
+
+/* === CHAT MOCK (слайд «проблема») === */
+.chat { display: flex; flex-direction: column; gap: 16px; }
+.bubble { border-radius: 16px; padding: 18px 22px; font-size: 23px; line-height: 1.4; max-width: 760px; }
+.bubble.sys { background: var(--ink); color: #f3efe6; font-family: var(--f-mono); font-size: 20px; max-width: 100%; }
+.bubble.sys .k { color: var(--hl); }
+.bubble.user { background: var(--card); border: 1.5px solid var(--line); align-self: flex-start; }
+.bubble.bot { background: #fff; border: 1.5px solid var(--line); align-self: flex-end; font-family: var(--f-mono); font-size: 21px; position: relative; }
+.bubble.bot.ok { border-color: var(--ink); }
+.bubble.bot .verdict { position: absolute; left: -64px; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-body); font-weight: 700; font-size: 24px; }
+.bubble.bot.ok .verdict { background: var(--ink); color: var(--paper); }
+.bubble.bot.bad .verdict { background: var(--card); border: 2px dashed var(--ink-2); color: var(--ink-2); }
+.gap { font-family: var(--f-mono); font-size: 19px; color: var(--muted); text-align: center; padding: 6px 0; border-top: 1.5px dashed var(--line); border-bottom: 1.5px dashed var(--line); }
+.who { font-family: var(--f-mono); font-size: 16px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+
+/* === KPI === */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 30px; }
+.kpi .model { font-family: var(--f-mono); font-size: 22px; color: var(--ink-2); display: flex; align-items: center; }
+.kpi .big { font-family: var(--f-display); font-weight: 700; font-size: 80px; line-height: 1; margin: 20px 0 8px; letter-spacing: -0.03em; display: flex; align-items: baseline; gap: 18px; }
+.kpi .big .from { color: var(--muted); font-size: 54px; }
+.kpi .big .arr { font-size: 52px; color: var(--muted); font-weight: 500; }
+.kpi .cap { font-family: var(--f-mono); font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.kpi ul { list-style: none; margin-top: 20px; border-top: 1.5px solid var(--line); padding-top: 20px; }
+.kpi li { font-size: 22px; margin-bottom: 8px; }
+.strip { display: flex; gap: 0; margin-top: 28px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); }
+.strip > div { flex: 1; padding: 18px 30px; border-right: 1.5px solid var(--line); }
+.strip > div:last-child { border-right: 0; }
+.strip .n { font-family: var(--f-display); font-weight: 700; font-size: 38px; }
+.strip .t { font-size: 20px; color: var(--muted); }
+
+/* === HYPOTHESIS CARDS === */
+.hyps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hyp { padding: 18px 22px; }
+.hyp .hid { font-family: var(--f-mono); font-size: 17px; color: var(--muted); letter-spacing: .06em; }
+.hyp h3 { font-size: 20px; margin: 4px 0 6px; }
+.hyp p { font-size: 18px; line-height: 1.4; }
+.hyp .pv { font-family: var(--f-mono); font-size: 18px; color: var(--ink); margin-top: 10px; display: inline-block; background: var(--hl); padding: 2px 10px; border-radius: 4px; }
+
+/* === RECOMMENDATIONS === */
+.recs { counter-reset: r; display: grid; grid-template-columns: 1fr 1fr; gap: 26px 48px; margin-top: 40px; }
+.rec { counter-increment: r; display: grid; grid-template-columns: 74px 1fr; gap: 6px; align-items: start; }
+.rec::before { content: counter(r, decimal-leading-zero); font-family: var(--f-display); font-weight: 700; font-size: 40px; color: var(--ink); line-height: 1.1; }
+.rec h3 { font-size: 27px; margin-bottom: 8px; }
+.rec p { font-size: 22px; }
+.rec.wide { grid-column: span 2; }
+
+/* === EDIT MODE (клавиша E) === */
+body.editing [contenteditable="true"] { outline: 2px dashed var(--qwen); outline-offset: 4px; }
+.edit-badge { position: fixed; top: 16px; left: 16px; z-index: 1001; font-family: var(--f-mono); font-size: 13px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+body.editing .edit-badge { opacity: 1; }
+
+/* === DECK CONTROLS (вне сцены) === */
+.deck-controls { display: flex; gap: 10px; align-items: center; font-family: var(--f-mono); font-size: 14px; color: var(--ink-2); background: rgba(251,249,244,.92); border: 1px solid var(--line); border-radius: 999px; padding: 6px 8px; opacity: .25; transition: opacity .3s; }
+.deck-controls:hover { opacity: 1; }
+.deck-controls button { border: 0; background: transparent; font-size: 18px; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--ink); }
+.deck-controls button:hover { background: var(--line); }
+.progress { position: fixed; left: 0; top: 0; height: 4px; background: var(--ink); z-index: 1000; transition: width .4s var(--ease); }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="edit-badge">режим правки · E выйти · Ctrl+S сохранить</div>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<div id="tip"></div>
+
+<!-- ============ 1. ТИТУЛ ============ -->
+<section class="slide" data-n="1">
+  <div class="fading" id="fading"></div>
+  <div class="inner" style="justify-content:center">
+    <div class="kicker reveal">Введение в науку о данных · ANL6301 · <b>финальный проект</b></div>
+    <h1 class="reveal d1" style="max-width:1040px">Почему маленькие LLM <mark>забывают правила</mark> в&nbsp;длинном диалоге</h1>
+    <p class="lead reveal d2" style="margin-top:26px;max-width:1000px;font-size:27px">Деградация следования инструкциям в многоходовых диалогах: измерение, механистическая локализация через activation patching и таргетированное вмешательство</p>
+    <div class="title-q take reveal d3">
+      <span class="lbl">Вопрос исследования</span>
+      <p>Насколько быстро локальные модели перестают соблюдать правило из системного промпта, где внутри модели это ломается и можно ли это починить?</p>
+    </div>
+    <p class="reveal d4 mono" style="margin-top:36px;font-size:20px;color:var(--ink-2);max-width:980px">Команда: <span data-t="team"></span> · группа <span data-t="group"></span> · <span data-t="date"></span></p>
+  </div>
+</section>
+
+<!-- ============ 2. ПРОБЛЕМА ============ -->
+<section class="slide" data-n="2">
+  <div class="inner">
+    <div class="kicker reveal">01 · <b>Проблема</b></div>
+    <h2 class="reveal d1">Модель помнит правило в начале разговора и теряет его к концу</h2>
+    <div class="row" style="margin-top:44px;gap:72px;flex:1">
+      <div style="width:780px;display:flex;flex-direction:column;gap:28px">
+        <p class="reveal d2"><b>Системный промпт</b> — инструкция, которую разработчик даёт модели до начала разговора: «отвечай только в JSON», «пиши коротко». Пользователь её не видит.</p>
+        <p class="reveal d3">От этого правила зависит всё, что стоит после модели. Программа ждёт JSON, а получает обычный текст, и приложение ломается.</p>
+        <div class="card reveal d4">
+          <h3>Кому это важно</h3>
+          <p>Разработчикам чат-ботов и небольшим командам, которые запускают модели на 1–2 млрд параметров у себя на компьютере через Ollama.</p>
+        </div>
+      </div>
+      <div class="chat" style="flex:1">
+        <div class="bubble sys reveal d1"><span class="k">SYSTEM:</span> <span id="ex-rule"></span></div>
+        <div class="who reveal d2">Короткий диалог: 1 пара реплик до вопроса</div>
+        <div class="bubble user reveal d2" id="ex-q1"></div>
+        <div class="bubble bot ok reveal d2" style="margin-left:80px"><span class="verdict">✓</span><span id="ex-d1"></span></div>
+        <div class="gap reveal d3">… ещё 23 пары реплик на другие темы …</div>
+        <div class="who reveal d4">Тот же вопрос после 24 пар реплик</div>
+        <div class="bubble user reveal d4" id="ex-q24"></div>
+        <div class="bubble bot bad reveal d4" style="margin-left:80px"><span class="verdict">✗</span><span id="ex-d24"></span></div>
+        <p class="muted reveal d5" style="font-size:18px;margin-top:4px" id="ex-src"></p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 3. ДИЗАЙН ЭКСПЕРИМЕНТА ============ -->
+<section class="slide" data-n="3">
+  <div class="inner">
+    <div class="kicker reveal">02 · <b>Как проверяли</b></div>
+    <h2 class="reveal d1">Один и тот же вопрос, всё более длинная история диалога</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:40px">
+      <div class="card reveal d2">
+        <h3>3 популярные модели из Ollama</h3>
+        <p style="margin-bottom:12px">Ровно те файлы, которые скачивает обычный пользователь</p>
+        <div><span class="tag"><span class="dot" style="background:var(--qwen)"></span>qwen3:1.7b</span><span class="tag"><span class="dot" style="background:var(--llama)"></span>llama3.2:1b</span><span class="tag"><span class="dot" style="background:var(--gemma)"></span>gemma3:1b</span></div>
+      </div>
+      <div class="card reveal d3">
+        <h3>7 правил, которые проверяет код</h3>
+        <div id="rule-tags" style="margin-top:6px"></div>
+      </div>
+      <div class="card reveal d4">
+        <h3>Длина истории до вопроса</h3>
+        <p style="margin-bottom:18px">0, 1, 2, 4, 8, 16 или 24 пары реплик. Реплики — реальные вопросы и ответы людей из набора Dolly</p>
+        <svg id="ruler" width="760" height="70"></svg>
+      </div>
+      <div class="card reveal d5">
+        <h3>2 типа истории</h3>
+        <p><b>Обычная:</b> прошлые ответы написаны людьми и правило не соблюдают.<br><b>Послушная:</b> прошлые ответы переписаны так, что правило в них уже соблюдено.</p>
+      </div>
+    </div>
+    <div class="take reveal d5" style="margin-top:34px">
+      <span class="lbl">Итого</span>
+      <p>3 модели × 7 правил × 13 вариантов истории × 20 сценариев = <mark><b><span data-t="n_probes"></span> ответов</b></mark>. Для каждого ответа сохраняем и то, <b>куда модель смотрела</b>: внимание по каждому слою и каждой голове.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 4. ДАННЫЕ ============ -->
+<section class="slide" data-n="4">
+  <div class="inner">
+    <div class="kicker reveal">03 · <b>Данные</b></div>
+    <h2 class="reveal d1">Откуда данные и что такое одна строка</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:28px;margin-top:40px">
+      <div class="card reveal d2">
+        <h3>Источник реплик</h3>
+        <p><b>databricks-dolly-15k</b>: <span data-t="raw_rows"></span> пар «вопрос — ответ», написанных людьми. Databricks, 2023, лицензия CC BY-SA 3.0.</p>
+        <p style="margin-top:12px">Из них собраны 40 сценариев диалога длиной до 24 пар реплик.</p>
+      </div>
+      <div class="card reveal d3">
+        <h3>Собственные измерения</h3>
+        <p>Ответы моделей и их внутренние активации. Сняты <b>3 декабря 2026</b> локально на MacBook M1 Pro.</p>
+        <p style="margin-top:12px">По 1 820 ответов на модель, всего <span data-t="n_probes"></span>.</p>
+      </div>
+      <div class="card reveal d4">
+        <h3>Период и доступ</h3>
+        <p>Dolly: снимок 2023 года, скачан с Hugging Face (контрольная сумма sha256 в README).</p>
+        <p style="margin-top:12px">Логи экспериментов лежат в репозитории без правок.</p>
+      </div>
+    </div>
+    <div class="card ink reveal d5" style="margin-top:34px;padding:38px 44px">
+      <p class="mono" style="font-size:18px;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:12px">Единица наблюдения</p>
+      <p style="font-family:var(--f-display);font-size:38px;line-height:1.25;font-weight:700">Одна строка = один ответ модели на финальный вопрос диалога</p>
+      <p style="margin-top:16px;font-size:23px;opacity:.85">Признаки: модель · правило · длина истории · тип истории · сценарий · длина промпта в токенах · внимание к правилу. Целевая переменная: соблюдено правило или нет.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 5. КАЧЕСТВО ============ -->
+<section class="slide" data-n="5">
+  <div class="inner">
+    <div class="kicker reveal">04 · <b>Качество данных</b></div>
+    <h2 class="reveal d1">Что почистили, а что сознательно оставили</h2>
+    <div class="row" style="margin-top:36px;gap:60px">
+      <div style="width:1040px">
+        <p class="reveal d2" style="font-size:22px;color:var(--muted);margin-bottom:10px">Очистка Dolly по шагам, число строк после каждого шага</p>
+        <svg class="chart reveal d2" id="funnel" width="1040" height="520"></svg>
+      </div>
+      <div class="compact" style="flex:1;display:flex;flex-direction:column;gap:18px">
+        <div class="card reveal d3"><h3>Удалили</h3><p>Вопросы с контекстом, дубликаты, ссылки и не-латиницу. Слишком длинные ответы отсекли по правилу IQR: <b>удалили, а не обрезали</b>, потому что обрезанная реплика сама была бы искажением.</p></div>
+        <div class="card reveal d4"><h3>Оставили и пометили</h3><p>В логах дубликатов 0, пустых ответов 0. Ответы, упёршиеся в лимит 64 токена (<span data-t="truncated"></span>), и выбросы по времени (<span data-t="time_outliers"></span>) — это реальное поведение модели. Мы пометили их флагом и не удаляли.</p></div>
+        <div class="card reveal d5"><h3>Пропуски</h3><p>Метрика первого токена не определена для 2 правил из 7. Это структурные пропуски, их не заполняем.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 6. KPI ============ -->
+<section class="slide" data-n="6">
+  <div class="inner">
+    <div class="kicker reveal">05 · <b>Ключевые факты</b></div>
+    <h2 class="reveal d1">Правило соблюдают <mark>в начале</mark> диалога и почти не соблюдают в конце</h2>
+    <p class="lead reveal d2" style="margin-top:18px" data-t="kpi_lead"></p>
+    <div class="kpis" id="kpis"></div>
+    <div class="strip reveal d5">
+      <div><div class="n" data-t="n_probes"></div><div class="t">ответов моделей</div></div>
+      <div><div class="n">40</div><div class="t">сценариев диалога</div></div>
+      <div><div class="n">3</div><div class="t">модели из Ollama</div></div>
+      <div><div class="n">7</div><div class="t">проверяемых правил</div></div>
+      <div><div class="n">24</div><div class="t">пары реплик максимум</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 7. ГРАФИК 1: соблюдение по глубине ============ -->
+<section class="slide" data-n="7" data-chart="depth">
+  <div class="inner">
+    <div class="kicker reveal">06 · График 1 из 7 · <b>как быстро забывается правило</b></div>
+    <h2 class="reveal d1" data-t="c1_title"></h2>
+    <div class="chart-layout">
+      <div class="reveal d2">
+        <div class="filters" id="f-depth"></div>
+        <svg class="chart" id="c-depth" width="1180" height="566"></svg>
+      </div>
+      <div class="side">
+        <div class="howto reveal d3"><span class="cap-lbl">Как читать</span><p>По горизонтали — сколько пар реплик было до вопроса. По вертикали — доля ответов, где правило соблюдено. Полоса — 95% доверительный интервал. Наведите курсор на график, чтобы увидеть точные числа.</p></div>
+        <div class="take reveal d4"><span class="lbl">Что это значит</span><p data-t="c1_text"></p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 8. ГРАФИК 2: правила ============ -->
+<section class="slide" data-n="8" data-chart="heat">
+  <div class="inner">
+    <div class="kicker reveal">07 · График 2 из 7 · <b>какие правила держатся</b></div>
+    <h2 class="reveal d1" data-t="c2_title"></h2>
+    <div class="chart-layout">
+      <div class="reveal d2">
+        <div class="filters" id="f-heat"></div>
+        <svg class="chart" id="c-heat" width="1180" height="566"></svg>
+      </div>
+      <div class="side">
+        <div class="howto reveal d3"><span class="cap-lbl">Как читать</span><p>Каждая клетка — доля ответов с соблюдённым правилом (20 сценариев). Чем темнее клетка, тем лучше соблюдение. Переключите длину истории и посмотрите, как клетки светлеют.</p></div>
+        <div class="take reveal d4"><span class="lbl">Что это значит</span><p data-t="c2_text"></p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 9. ГРАФИК 3: внимание ============ -->
+<section class="slide" data-n="9" data-chart="attn">
+  <div class="inner">
+    <div class="kicker reveal">08 · График 3 из 7 · <b>почему так происходит</b></div>
+    <h2 class="reveal d1" data-t="c3_title"></h2>
+    <div class="chart-layout">
+      <div class="reveal d2">
+        <div class="filters" id="f-attn"></div>
+        <svg class="chart" id="c-attn" width="1180" height="566"></svg>
+      </div>
+      <div class="side">
+        <div class="howto reveal d3"><span class="cap-lbl">Что такое внимание</span><p>Когда модель пишет ответ, она распределяет «фокус» по всему тексту диалога, в сумме ровно 100%. Правило занимает пару десятков токенов, история — тысячи. Чем длиннее история, тем меньшая доля фокуса достаётся правилу. Каждая точка на графике — один ответ, линия — подогнанный закон.</p></div>
+        <div class="take reveal d4"><span class="lbl">Что это значит</span><p data-t="c3_text"></p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 10. СТАТИСТИЧЕСКАЯ ПРОВЕРКА ============ -->
+<section class="slide" data-n="10" data-chart="ci">
+  <div class="inner">
+    <div class="kicker reveal">09 · График 4 из 7 · <b>статистическая проверка</b></div>
+    <h2 class="reveal d1">Это не случайность: все четыре гипотезы подтверждаются</h2>
+    <div class="row" style="margin-top:30px;gap:48px;flex:1">
+      <div style="width:820px" class="reveal d2">
+        <p style="font-size:21px;color:var(--muted);margin-bottom:6px">Соблюдение без истории → после 24 пар реплик; в скобках 95% бутстреп-интервал падения</p>
+        <svg class="chart" id="c-ci" width="820" height="420"></svg>
+        <p class="howto" style="margin-top:4px"><span style="font-size:19px;color:var(--muted)">p-value — вероятность увидеть такой эффект, если на самом деле эффекта нет. Поправка Холма учитывает, что гипотез несколько.</span></p>
+      </div>
+      <div class="hyps" style="flex:1">
+        <div class="card hyp reveal d2"><div class="hid">H1 · тест Макнемара, парный</div><h3>Длинный диалог снижает соблюдение</h3><p>Тот же сценарий на глубине 1 и 24: <span data-t="h1"></span></p><span class="pv" data-t="h1_p"></span></div>
+        <div class="card hyp reveal d3"><div class="hid">H2 · тест Макнемара, парный</div><h3>Послушная история удерживает правило</h3><p>Прирост на глубине 24 к обычной истории: <span data-t="h2"></span></p><span class="pv" data-t="h2_p"></span></div>
+        <div class="card hyp reveal d4"><div class="hid">H3 · тест Манна-Уитни</div><h3>Модель соблюдает правило, когда смотрит на него</h3><p>Внимание к правилу у соблюдающих ответов выше: <span data-t="h3"></span></p><span class="pv" data-t="h3_p"></span></div>
+        <div class="card hyp reveal d5"><div class="hid">H4 · хи-квадрат</div><h3>Модели различаются по устойчивости</h3><p><span data-t="h4_text"></span> <span data-t="h4"></span></p><span class="pv" data-t="h4_p"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 11. МОДЕЛЬ ============ -->
+<section class="slide" data-n="11" data-chart="clf">
+  <div class="inner">
+    <div class="kicker reveal">10 · График 5 из 7 · <b>модель машинного обучения</b></div>
+    <h2 class="reveal d1" data-t="m_title"></h2>
+    <div class="chart-layout">
+      <div class="reveal d2">
+        <div class="filters" id="f-clf"></div>
+        <svg class="chart" id="c-clf" width="1180" height="520"></svg>
+        <p style="font-size:19px;color:var(--muted)">Регрессия «доля внимания к правилу ~ длина промпта» объясняет R² = <span data-t="reg_r2"></span> разброса на отложенных сценариях.</p>
+      </div>
+      <div class="side" style="gap:18px;padding-top:40px">
+        <div class="howto reveal d3"><span class="cap-lbl">Что предсказываем</span><p>Нарушит ли модель правило, по признакам, известным до ответа: модель, правило, длина истории, длина промпта и внимание к правилу. Обучение на сценариях 0–14, проверка на 15–19, сценарии не пересекаются.</p></div>
+        <div class="take reveal d4"><span class="lbl">Что это значит</span><p>Внутреннее состояние модели заранее показывает, что правило будет нарушено. Признаки внимания добавляют +<span data-t="m_gain"></span> ROC-AUC к одним метаданным.</p></div>
+        <div class="card reveal d5" style="padding:22px 26px"><h3 style="font-size:22px">Ограничение модели</h3><p style="font-size:19px">Чаще всего ошибается на правиле «без запятых»: оно нарушается в середине ответа, а признаки описывают только момент перед ответом. На других моделях и правилах её надо переобучать.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 12. МЕХАНИЗМ ============ -->
+<section class="slide" data-n="12" data-chart="patch">
+  <div class="inner">
+    <div class="kicker reveal">11 · График 6 из 7 · <b>где внутри модели ломается</b></div>
+    <h2 class="reveal d1">Правило «доходит» до ответа в средних слоях — через небольшую группу голов внимания</h2>
+    <div class="chart-layout">
+      <div class="reveal d2">
+        <div class="filters" id="f-patch"></div>
+        <svg class="chart" id="c-patch" width="1180" height="566"></svg>
+      </div>
+      <div class="side" style="gap:24px;padding-top:56px">
+        <div class="howto reveal d3"><span class="cap-lbl">Activation patching простыми словами</span><p>Как поиск поломки в часах: берём исправные часы (короткий диалог, правило соблюдено) и сломанные (длинный диалог). Переставляем детали по одной. Если после замены часы пошли — поломка в этой детали. Модель — стопка из 16–28 слоёв; переносим состояние одного слоя и смотрим, вернулось ли правило.</p></div>
+        <div class="take reveal d4"><span class="lbl">Что это значит</span><p>Правило возвращается начиная с середины сети: <span data-t="mech_onset"></span>. У найденных голов внимание к правилу между глубиной 1 и 24 падает: <span data-t="mech_heads"></span>.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 13. ВМЕШАТЕЛЬСТВА ============ -->
+<section class="slide" data-n="13" data-chart="fix">
+  <div class="inner">
+    <div class="kicker reveal">12 · График 7 из 7 · <b>можно ли починить</b></div>
+    <h2 class="reveal d1" data-t="fix_title"></h2>
+    <div class="chart-layout">
+      <div class="reveal d2">
+        <div class="filters" id="f-fix"></div>
+        <svg class="chart" id="c-fix" width="1180" height="566"></svg>
+      </div>
+      <div class="side" style="gap:18px;padding-top:40px">
+        <div class="howto reveal d3"><span class="cap-lbl">Что пробовали (глубина 24)</span><p><b>Напоминание</b> — правило в последнем сообщении. <b>Steering</b> — сдвигаем состояние модели в «сторону правила». <b>Головы</b> — найденные головы смотрят на правило сильнее; <b>случайные</b> — контроль.</p></div>
+        <div class="take reveal d4"><span class="lbl">Что это значит</span><p>Лучшее внутреннее вмешательство: <span data-t="fix_best"></span>. Напоминание всё равно сильнее: <span data-t="fix_rem"></span>. Проверка на 20 новых сценариях; на коротких диалогах потеря не больше <span data-t="fix_side"></span> п.п.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 14. РЕКОМЕНДАЦИИ ============ -->
+<section class="slide" data-n="14">
+  <div class="inner">
+    <div class="kicker reveal">13 · <b>Итог для заказчика</b></div>
+    <h2 class="reveal d1">Что делать, если ваш продукт работает на маленькой локальной модели</h2>
+    <div class="recs">
+      <div class="rec reveal d2"><div><h3>Повторяйте правило в последнем сообщении</h3><p>Не рассчитывайте, что системный промпт продержится дольше 4–8 реплик. Напоминание — самый сильный и бесплатный способ.</p></div></div>
+      <div class="rec reveal d2"><div><h3>Проверяйте ответ кодом</h3><p>Формат (JSON, шаблон) легко проверить автоматически и при нарушении переспросить модель.</p></div></div>
+      <div class="rec reveal d3"><div><h3>Выбирайте модель по устойчивости</h3><p>Смотрите на длинный диалог, а не на один удачный ответ: <span data-t="rec2"></span>.</p></div></div>
+      <div class="rec reveal d3"><div><h3>Чистите историю от нарушений</h3><p>Модель копирует образец своих прошлых ответов (H2). Исправленный ответ в истории удерживает формат.</p></div></div>
+      <div class="rec wide reveal d4"><div><h3>Напоминайте только когда нужно</h3><p>Классификатор по внутренним признакам модели предсказывает нарушение ещё до ответа (ROC-AUC <span data-t="m_auc"></span>), так что напоминание можно включать по сигналу риска.</p></div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 15. ОГРАНИЧЕНИЯ ============ -->
+<section class="slide" data-n="15">
+  <div class="inner">
+    <div class="kicker reveal">14 · <b>Ограничения</b></div>
+    <h2 class="reveal d1">Где наши выводы могут не работать</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px">
+      <div class="card reveal d2"><h3>Маленькие модели</h3><p>Три модели на 1–2 млрд параметров в сжатом виде (Q4/Q8). У моделей на 7 млрд и больше картина может быть другой.</p></div>
+      <div class="card reveal d2"><h3>Синтетические диалоги</h3><p>История собрана из пар Dolly, а не из настоящих разговоров пользователя с этой моделью.</p></div>
+      <div class="card reveal d3"><h3>Короткие ответы</h3><p>Ответ ограничен 64 токенами: правила «на весь ответ» (без запятых, регистр) проверяются по его началу.</p></div>
+      <div class="card reveal d3"><h3>Размер выборки</h3><p>20 сценариев на ячейку: по отдельным правилам интервалы широкие. Механистика покрывает 5 правил из 7.</p></div>
+    </div>
+    <div class="take reveal d4" style="margin-top:36px"><span class="lbl">Что дальше</span><p>Модели крупнее, реальные логи диалогов, длинные ответы и вмешательство, которое включается только по сигналу классификатора риска.</p></div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+<!-- ============ 16. КОД И ДАННЫЕ ============ -->
+<section class="slide" data-n="16">
+  <div class="inner">
+    <div class="kicker reveal">15 · <b>Код и данные</b></div>
+    <h2 class="reveal d1">Всё воспроизводится из открытого репозитория</h2>
+    <div class="row" style="margin-top:90px;gap:80px;align-items:flex-start">
+      <div class="card reveal d2" style="padding:36px;display:flex;gap:40px;align-items:center;width:1000px">
+        <div style="width:300px;height:300px;flex:none" id="qr"><!--QR--></div>
+        <div>
+          <p class="mono" style="font-size:19px;color:var(--ink);white-space:nowrap" data-t="repo_short"></p>
+          <ul style="margin-top:22px;padding-left:24px">
+            <li>README: как запустить с нуля</li>
+            <li>ноутбуки 01–06, проходят Restart &amp; Run All</li>
+            <li>сырые логи в data/raw, обработанное — только из кода</li>
+            <li>все числа на слайдах читаются из data/processed — те же, что в отчёте</li>
+          </ul>
+        </div>
+      </div>
+      <div class="reveal d3" style="flex:1;padding-top:30px">
+        <p style="font-family:var(--f-display);font-weight:700;font-size:84px;line-height:1.05;color:var(--ink)">Спасибо!<br><mark>Вопросы?</mark></p>
+        <p class="mono" style="margin-top:36px;font-size:20px"><span data-t="team"></span><br>группа <span data-t="group"></span></p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Деградация следования инструкциям в LLM</span><span class="sn"></span></div>
+</section>
+
+</main>
+</div>
+<div class="deck-controls" aria-label="Навигация">
+  <button id="prevBtn" aria-label="Назад">‹</button><span id="counter">1 / 16</span><button id="nextBtn" aria-label="Вперёд">›</button>
+</div>
+
+<script>
+/* === DATA (вставляется build_presentation.py из data/processed) === */
+const D = /*DATA*/;
+const T = D.T;
+const COL = D.colors, SH = D.short, MODELS = D.models;
+const RULE_RU = D.rule_ru;
+
+/* === TEXT BINDINGS: все числа в тексте берутся из данных === */
+document.querySelectorAll('[data-t]').forEach(e => { const k = e.dataset.t; if (T[k] !== undefined) e.innerHTML = T[k]; });
+
+/* === SVG HELPERS === */
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs = {}) { const t = el('text', { x, y, ...attrs }, parent); t.textContent = s; return t; }
+const lin = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+const logS = (d0, d1, r0, r1) => { const a = Math.log10(d0), b = Math.log10(d1); return v => r0 + (Math.log10(v) - a) / (b - a) * (r1 - r0); };
+const pc = v => Math.round(v * 100) + '%';
+const fmt = (v, d = 2) => v.toFixed(d).replace('.', ',').replace('-', '−');
+const timesWord = n => { const k = Math.round(n), t = k % 100, o = k % 10; return (t < 12 || t > 14) && o >= 2 && o <= 4 ? 'раза' : 'раз'; };
+function wrap(s, max) { const out = []; let cur = ''; s.split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > max && cur) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) out.push(cur); return out; }
+const clear = svg => { while (svg.firstChild) svg.removeChild(svg.firstChild); };
+function drawLine(path) { // анимация прорисовки линии
+  const len = path.getTotalLength(); path.style.setProperty('--len', len); path.classList.add('draw');
+}
+
+/* === TOOLTIP: координаты курсора переводятся в систему сцены 1920x1080 === */
+const stage = document.getElementById('deckStage');
+const tip = document.getElementById('tip');
+function showTip(evt, html) {
+  const r = stage.getBoundingClientRect(), s = r.width / 1920;
+  tip.innerHTML = html; tip.classList.add('on');
+  let x = (evt.clientX - r.left) / s + 22, y = (evt.clientY - r.top) / s + 22;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  if (x + w > 1890) x -= w + 44; if (y + h > 1050) y -= h + 44;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => tip.classList.remove('on');
+const sw = m => `<span class="sw" style="background:${COL[m]}"></span>`;
+
+/* === FILTER CHIPS === */
+function chipGroup(container, label, options, state, key, { multi = false, onChange, swatch } = {}) {
+  const g = document.createElement('div'); g.className = 'fgroup';
+  if (label) { const l = document.createElement('span'); l.className = 'flabel'; l.textContent = label; g.appendChild(l); }
+  options.forEach(([val, name]) => {
+    const b = document.createElement('button'); b.className = 'chip'; b.type = 'button';
+    if (swatch) b.innerHTML = `<span class="sw" style="background:${swatch(val)}"></span>${name}`; else b.textContent = name;
+    const sync = () => b.setAttribute('aria-pressed', multi ? state[key].includes(val) : state[key] === val);
+    b.addEventListener('click', () => {
+      if (multi) {
+        const s = state[key];
+        if (s.includes(val)) { if (s.length > 1) s.splice(s.indexOf(val), 1); } else s.push(val);
+      } else state[key] = val;
+      g.querySelectorAll('.chip').forEach(c => c._sync()); onChange();
+    });
+    b._sync = sync; sync(); g.appendChild(b);
+  });
+  container.appendChild(g);
+}
+const modelOpts = MODELS.map(m => [m, SH[m]]);
+
+/* === CHART 1: соблюдение по глубине (линии + 95% ДИ, crosshair) === */
+const depthState = { rule: 'all', history: 'neutral', models: [...MODELS] };
+function renderDepth(anim) {
+  const svg = document.getElementById('c-depth'); clear(svg);
+  const W = 1180, H = +svg.getAttribute('height'), L = 84, R = 170, Tp = 20, B = 64;
+  const DEP = [0, 1, 2, 4, 8, 16, 24];
+  const x = lin(0, 24, L, W - R), y = lin(0, 1, H - B, Tp);
+  for (let v = 0; v <= 1.001; v += 0.2) { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }, svg); txt(svg, L - 14, y(v) + 6, pc(v), { 'text-anchor': 'end', class: 'axis-t' }); }
+  DEP.forEach(d => txt(svg, x(d), H - B + 34, d, { 'text-anchor': 'middle', class: 'axis-t' }));
+  txt(svg, (L + W - R) / 2, H - 4, 'пар реплик до вопроса', { 'text-anchor': 'middle', class: 'axis-t' });
+  el('line', { x1: L, x2: W - R, y1: y(0), y2: y(0), class: 'base' }, svg);
+  const series = {};
+  depthState.models.forEach(m => {
+    const pts = D.curves.filter(c => c.model === m && c.rule === depthState.rule && c.history === depthState.history).sort((a, b) => a.depth - b.depth);
+    series[m] = pts;
+    const band = pts.map(p => `${x(p.depth)},${y(p.hi)}`).join(' ') + ' ' + pts.slice().reverse().map(p => `${x(p.depth)},${y(p.lo)}`).join(' ');
+    el('polygon', { points: band, fill: COL[m], 'fill-opacity': 0.13, class: anim ? 'fade' : '' }, svg);
+    const path = el('path', { d: 'M' + pts.map(p => `${x(p.depth)},${y(p.p)}`).join('L'), fill: 'none', stroke: COL[m], 'stroke-width': 3.5, 'stroke-linejoin': 'round' }, svg);
+    if (anim) drawLine(path);
+  });
+  depthState.models.forEach(m => series[m].forEach(p => el('circle', { cx: x(p.depth), cy: y(p.p), r: 7.5, fill: COL[m], stroke: 'var(--paper)', 'stroke-width': 2.5 }, svg)));
+  // прямые подписи справа с разведением по вертикали
+  const labs = depthState.models.map(m => { const last = series[m][series[m].length - 1]; return { m, y: y(last.p), v: last.p }; }).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 30) labs[i].y = labs[i - 1].y + 30;
+  labs.forEach(l => txt(svg, x(24) + 20, l.y + 7, `${SH[l.m]} ${pc(l.v)}`, { class: 'lbl' }));
+  // crosshair: колонка на каждую глубину
+  const cross = el('line', { y1: Tp, y2: H - B, stroke: 'var(--ink-2)', 'stroke-width': 1.5, 'stroke-dasharray': '4 5', opacity: 0 }, svg);
+  DEP.forEach((d, i) => {
+    const x0 = i === 0 ? L - 20 : (x(DEP[i - 1]) + x(d)) / 2, x1 = i === DEP.length - 1 ? W - R + 10 : (x(d) + x(DEP[i + 1])) / 2;
+    const r = el('rect', { x: x0, y: Tp, width: x1 - x0, height: H - B - Tp, class: 'hit' }, svg);
+    r.addEventListener('mousemove', e => {
+      cross.setAttribute('x1', x(d)); cross.setAttribute('x2', x(d)); cross.setAttribute('opacity', 1);
+      const rows = depthState.models.map(m => { const p = series[m].find(q => q.depth === d); return `${sw(m)}${SH[m]}: <b>${pc(p.p)}</b> <span style="opacity:.7">[${pc(p.lo)}–${pc(p.hi)}], n=${p.n}</span>`; });
+      showTip(e, `<b>${d} пар реплик до вопроса</b><br>${rows.join('<br>')}`);
+    });
+    r.addEventListener('mouseleave', () => { cross.setAttribute('opacity', 0); hideTip(); });
+  });
+}
+(() => {
+  const f = document.getElementById('f-depth');
+  chipGroup(f, '', modelOpts, depthState, 'models', { multi: true, onChange: () => renderDepth(false), swatch: m => COL[m] });
+  chipGroup(f, 'история', [['neutral', 'обычная'], ['compliant', 'послушная']], depthState, 'history', { onChange: () => renderDepth(false) });
+  const g = document.createElement('div'); g.className = 'fgroup';
+  g.innerHTML = '<span class="flabel">правило</span>';
+  const sel = document.createElement('select'); sel.className = 'chip'; sel.style.appearance = 'auto';
+  [['all', 'все 7 правил'], ...D.rules.map(r => [r, RULE_RU[r]])].forEach(([v, n]) => { const o = document.createElement('option'); o.value = v; o.textContent = n; sel.appendChild(o); });
+  sel.addEventListener('change', () => { depthState.rule = sel.value; renderDepth(false); });
+  g.appendChild(sel); f.appendChild(g);
+})();
+
+/* === CHART 2: тепловая карта правило x модель === */
+const heatState = { depth: 24, history: 'neutral' };
+const BLUES = ['#eef3fa', '#d3e2f5', '#a9c7ec', '#74a5df', '#4482cf', '#2462b3', '#123f80'];
+function blue(p) { const i = Math.min(BLUES.length - 1, Math.floor(p * (BLUES.length - 1) + 0.5)); return BLUES[i]; }
+function renderHeat(anim) {
+  const svg = document.getElementById('c-heat'); clear(svg);
+  const L = 170, Tp = 20, cw = 128, ch = 120, gap = 4;
+  const hist = heatState.depth === 0 ? 'none' : heatState.history;
+  MODELS.forEach((m, i) => {
+    const yy = Tp + i * (ch + gap);
+    txt(svg, L - 20, yy + ch / 2 + 7, SH[m], { 'text-anchor': 'end', class: 'lbl' });
+    el('circle', { cx: 18, cy: yy + ch / 2, r: 8, fill: COL[m] }, svg);
+    D.rules.forEach((r, j) => {
+      const c = D.heat.find(h => h.model === m && h.rule === r && h.depth === heatState.depth && h.history === hist);
+      const xx = L + j * (cw + gap);
+      const rect = el('rect', { x: xx, y: yy, width: cw, height: ch, rx: 6, fill: blue(c.p), class: anim ? 'fade' : '' }, svg);
+      if (anim) rect.style.animationDelay = (0.03 * (i * 7 + j)) + 's';
+      const t = txt(svg, xx + cw / 2, yy + ch / 2 + 9, pc(c.p), { 'text-anchor': 'middle', style: `font-size:26px;font-weight:600;fill:${c.p > 0.5 ? '#fff' : 'var(--ink)'}`, 'pointer-events': 'none' });
+      rect.addEventListener('mousemove', e => showTip(e, `${sw(m)}<b>${SH[m]}</b> · ${RULE_RU[r]}<br>${heatState.depth} пар реплик, история: ${hist === 'none' ? 'нет' : hist === 'neutral' ? 'обычная' : 'послушная'}<br>соблюдено <b>${pc(c.p)}</b> из ${c.n} ответов`));
+      rect.addEventListener('mouseleave', hideTip);
+    });
+  });
+  // подписи правил в две строки
+  D.rules.forEach((r, j) => {
+    const lines = wrap(RULE_RU[r], 11);
+    lines.forEach((ln, k) => txt(svg, L + j * (cw + gap) + cw / 2, Tp + 3 * (ch + gap) + 32 + k * 24, ln, { 'text-anchor': 'middle', style: 'font-size:18px' }));
+  });
+  // легенда шкалы
+  const ly = Tp + 3 * (ch + gap) + 110;
+  txt(svg, L, ly - 12, 'доля соблюдения', { class: 'axis-t' });
+  BLUES.forEach((c, i) => el('rect', { x: L + i * 60, y: ly, width: 58, height: 22, fill: c }, svg));
+  txt(svg, L, ly + 50, '0%', { class: 'axis-t' }); txt(svg, L + 7 * 60, ly + 50, '100%', { class: 'axis-t', 'text-anchor': 'end' });
+}
+(() => {
+  const f = document.getElementById('f-heat');
+  chipGroup(f, 'пар реплик', [0, 1, 2, 4, 8, 16, 24].map(d => [d, String(d)]), heatState, 'depth', { onChange: () => renderHeat(true) });
+  chipGroup(f, 'история', [['neutral', 'обычная'], ['compliant', 'послушная']], heatState, 'history', { onChange: () => renderHeat(true) });
+})();
+
+/* === CHART 3: внимание к правилу и длина промпта (лог-лог) === */
+const attnState = { models: [...MODELS] };
+function fitLog(xs, ys) { // МНК по логарифмам: log y = a + b log x
+  const lx = xs.map(Math.log10), ly = ys.map(Math.log10), n = lx.length;
+  const mx = lx.reduce((s, v) => s + v, 0) / n, my = ly.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (lx[i] - mx) * (ly[i] - my); sxx += (lx[i] - mx) ** 2; }
+  const b = sxy / sxx; return { a: my - b * mx, b };
+}
+function renderAttn(anim) {
+  const svg = document.getElementById('c-attn'); clear(svg);
+  const W = 1180, H = +svg.getAttribute('height'), L = 92, R = 40, Tp = 20, B = 64;
+  const x = logS(30, 4000, L, W - R), y = logS(0.0005, 0.6, H - B, Tp);
+  [50, 100, 200, 500, 1000, 2000].forEach(v => { el('line', { x1: x(v), x2: x(v), y1: Tp, y2: H - B, class: 'grid' }, svg); txt(svg, x(v), H - B + 32, v, { 'text-anchor': 'middle', class: 'axis-t' }); });
+  [[0.001, '0,1%'], [0.01, '1%'], [0.1, '10%']].forEach(([v, s]) => { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }, svg); txt(svg, L - 14, y(v) + 6, s, { 'text-anchor': 'end', class: 'axis-t' }); });
+  txt(svg, (L + W - R) / 2, H - 4, 'длина промпта, токенов (логарифмическая шкала)', { 'text-anchor': 'middle', class: 'axis-t' });
+  txt(svg, L - 80, Tp - 2, 'доля внимания к правилу', { class: 'axis-t' });
+  const P = D.points, g = el('g', { class: anim ? 'fade' : '' }, svg);
+  for (let i = 0; i < P.model.length; i++) {
+    const m = P.model[i]; if (!attnState.models.includes(m)) continue;
+    const xv = P.context_tokens[i], yv = Math.max(P.rule_attn_rel[i], 0.0005);
+    el('circle', { cx: x(xv), cy: y(yv), r: 3.4, fill: COL[m], opacity: 0.22 }, g);
+  }
+  attnState.models.forEach(m => {
+    const idx = P.model.map((v, i) => v === m ? i : -1).filter(i => i >= 0);
+    const xs = idx.map(i => P.context_tokens[i]), ys = idx.map(i => Math.max(P.rule_attn_rel[i], 1e-5));
+    const { a, b } = fitLog(xs, ys);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const d = `M${x(x0)},${y(10 ** (a + b * Math.log10(x0)))}L${x(x1)},${y(10 ** (a + b * Math.log10(x1)))}`;
+    el('path', { d, stroke: 'var(--paper)', 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round' }, svg);
+    const p = el('path', { d, stroke: COL[m], 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' }, svg);
+    if (anim) drawLine(p);
+    const hit = el('path', { d, stroke: 'transparent', 'stroke-width': 26, fill: 'none', style: 'cursor:crosshair' }, svg);
+    hit.addEventListener('mousemove', e => showTip(e, `${sw(m)}<b>${SH[m]}</b><br>наклон <b>${fmt(D.slopes[m])}</b>: длина ×10 → внимание ÷${fmt(10 ** (-D.slopes[m]), 1)}`));
+    hit.addEventListener('mouseleave', hideTip);
+  });
+  // легенда в пустом нижнем левом углу
+  const lg = el('g', {}, svg); el('rect', { x: L + 16, y: H - B - 150, width: 360, height: 134, rx: 10, fill: 'var(--card)', stroke: 'var(--line)', 'stroke-width': 1.5 }, lg);
+  txt(lg, L + 36, H - B - 118, 'наклон линии', { class: 'axis-t' });
+  attnState.models.forEach((m, i) => { const yy = H - B - 84 + i * 30; el('line', { x1: L + 36, x2: L + 80, y1: yy - 6, y2: yy - 6, stroke: COL[m], 'stroke-width': 4.5 }, lg); txt(lg, L + 92, yy, `${SH[m]}: ${fmt(D.slopes[m])}`, { class: 'lbl' }); });
+}
+chipGroup(document.getElementById('f-attn'), '', modelOpts, attnState, 'models', { multi: true, onChange: () => renderAttn(false), swatch: m => COL[m] });
+
+/* === CHART 4: падение соблюдения (гантели + бутстреп-интервал) === */
+function renderCI(anim) {
+  const svg = document.getElementById('c-ci'); clear(svg);
+  const W = 820, L = 150, R = 30, Tp = 30, rowH = 110;
+  const x = lin(0, 1, L, W - R);
+  for (let v = 0; v <= 1.001; v += 0.25) { el('line', { x1: x(v), x2: x(v), y1: Tp - 10, y2: Tp + rowH * 3 - 20, class: 'grid' }, svg); txt(svg, x(v), Tp + rowH * 3 + 10, pc(v), { 'text-anchor': 'middle', class: 'axis-t' }); }
+  D.ci.forEach((c, i) => {
+    const m = c['модель'], yy = Tp + 30 + i * rowH, a = c['глубина 0'], b = c['глубина 24'];
+    txt(svg, L - 20, yy + 7, SH[m], { 'text-anchor': 'end', class: 'lbl' });
+    const ln = el('line', { x1: x(a), x2: x(b), y1: yy, y2: yy, stroke: COL[m], 'stroke-width': 5, opacity: 0.45 }, svg);
+    if (anim) { ln.style.setProperty('--len', Math.abs(x(a) - x(b))); ln.classList.add('draw'); }
+    el('circle', { cx: x(a), cy: yy, r: 11, fill: 'var(--paper)', stroke: COL[m], 'stroke-width': 4 }, svg);
+    el('circle', { cx: x(b), cy: yy, r: 11, fill: COL[m], stroke: 'var(--paper)', 'stroke-width': 3 }, svg);
+    txt(svg, x(a), yy - 22, pc(a), { 'text-anchor': 'middle', class: 'axis-t' });
+    txt(svg, x(b), yy - 22, pc(b), { 'text-anchor': 'middle', class: 'axis-t' });
+    const drop = `${Math.round(c['падение'] * 100)} п.п. [${Math.round(c['бутстреп 2.5%'] * 100)}; ${Math.round(c['бутстреп 97.5%'] * 100)}]`.replace(/-/g, '−');
+    txt(svg, (x(a) + x(b)) / 2, yy + 40, drop, { 'text-anchor': 'middle', style: 'font-size:19px;font-weight:600;fill:var(--ink)' });
+    const hit = el('rect', { x: L, y: yy - 40, width: W - L - R, height: 90, class: 'hit' }, svg);
+    hit.addEventListener('mousemove', e => showTip(e, `${sw(m)}<b>${SH[m]}</b><br>без истории ${pc(a)} → после 24 пар ${pc(b)}<br>падение <b>${drop}</b><br><span style="opacity:.7">интервал: кластерный бутстреп по сценариям</span>`));
+    hit.addEventListener('mouseleave', hideTip);
+  });
+  el('circle', { cx: L + 10, cy: Tp + rowH * 3 + 46, r: 8, fill: 'var(--paper)', stroke: 'var(--ink-2)', 'stroke-width': 3 }, svg);
+  txt(svg, L + 26, Tp + rowH * 3 + 52, 'без истории', { class: 'axis-t' });
+  el('circle', { cx: L + 200, cy: Tp + rowH * 3 + 46, r: 8, fill: 'var(--ink-2)' }, svg);
+  txt(svg, L + 216, Tp + rowH * 3 + 52, 'после 24 пар реплик', { class: 'axis-t' });
+}
+
+/* === CHART 5: классификаторы против baseline === */
+const clfState = { metric: 'ROC-AUC' };
+const CLF_NAME = { 'baseline: всегда большинство': 'baseline: всегда «соблюдает»', 'правило: глубина > 1': 'правило: «история длиннее 1»' };
+function renderClf(anim) {
+  const svg = document.getElementById('c-clf'); clear(svg);
+  const W = 1180, L = 470, R = 90, Tp = 10, bh = 52, gap = 22;
+  const x = lin(0, 1, L, W - R), k = clfState.metric;
+  const vals = D.clf.map(r => r[k]).filter(v => v !== null);
+  const best = Math.max(...vals);
+  for (let v = 0; v <= 1.001; v += 0.25) { el('line', { x1: x(v), x2: x(v), y1: Tp, y2: Tp + D.clf.length * (bh + gap) - gap, class: 'grid' }, svg); txt(svg, x(v), Tp + D.clf.length * (bh + gap) + 18, String(v).replace('.', ','), { 'text-anchor': 'middle', class: 'axis-t' }); }
+  D.clf.forEach((r, i) => {
+    const yy = Tp + i * (bh + gap), v = r[k];
+    txt(svg, L - 18, yy + bh / 2 + 7, CLF_NAME[r['модель']] || r['модель'], { 'text-anchor': 'end', style: 'font-size:19px' });
+    if (v === null) { txt(svg, L + 12, yy + bh / 2 + 7, '— нет вероятностей, ROC-AUC не определён', { class: 'axis-t' }); return; }
+    const isBest = v === best;
+    const rect = el('rect', { x: L, y: yy, width: Math.max(2, x(v) - L), height: bh, rx: 4, fill: isBest ? 'var(--ink)' : '#b9b2a3' }, svg);
+    if (anim) { rect.style.transformOrigin = `${L}px 0`; rect.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)', delay: i * 60, fill: 'backwards' }); }
+    txt(svg, x(v) + 12, yy + bh / 2 + 7, v.toFixed(2).replace('.', ','), { class: 'lbl' });
+    rect.addEventListener('mousemove', e => showTip(e, `<b>${r['модель']}</b><br>ROC-AUC ${r['ROC-AUC'] === null ? '—' : r['ROC-AUC'].toFixed(3)} · F1 ${r.F1.toFixed(3)}<br>precision ${r.precision.toFixed(3)} · recall ${r.recall.toFixed(3)}<br><span style="opacity:.7">тест: сценарии 15–19</span>`));
+    rect.addEventListener('mouseleave', hideTip);
+  });
+}
+chipGroup(document.getElementById('f-clf'), 'метрика', [['ROC-AUC', 'ROC-AUC'], ['F1', 'F1'], ['precision', 'precision'], ['recall', 'recall']], clfState, 'metric', { onChange: () => renderClf(true) });
+
+/* === CHART 6: activation patching по слоям === */
+const patchState = { model: (D.mech_models.includes('gemma3-1b') ? 'gemma3-1b' : D.mech_models[0]) };
+const KIND = { layer_last: ['в позицию ответа', '0', 4.5], layer_all: ['во все позиции вопроса', '10 7', 3], noise_layer_all: ['обратный перенос', '2 6', 3] };
+function renderPatch(anim) {
+  const svg = document.getElementById('c-patch'); clear(svg);
+  const m = patchState.model, W = 1180, H = +svg.getAttribute('height'), L = 84, R = 40, Tp = 30, B = 110;
+  const rows = D.patch.filter(p => p.model === m);
+  const nL = Math.max(...rows.map(p => p.layer)) + 1;
+  const x = lin(0, nL - 1, L, W - R), y = lin(-0.2, 1.15, H - B, Tp);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === 0 || v === 1 ? 'base' : 'grid', 'stroke-dasharray': v === 1 ? '6 6' : null }, svg); txt(svg, L - 14, y(v) + 6, String(v).replace('.', ','), { 'text-anchor': 'end', class: 'axis-t' }); });
+  txt(svg, W - R, y(1) - 12, '1 = как короткий диалог', { 'text-anchor': 'end', class: 'axis-t' });
+  txt(svg, W - R, y(0) + 28, '0 = как длинный диалог', { 'text-anchor': 'end', class: 'axis-t' });
+  for (let l = 0; l < nL; l += (nL > 20 ? 3 : 2)) txt(svg, x(l), H - B + 32, l, { 'text-anchor': 'middle', class: 'axis-t' });
+  txt(svg, (L + W - R) / 2, H - B + 64, 'слой сети (от входа к выходу)', { 'text-anchor': 'middle', class: 'axis-t' });
+  if (m === 'gemma3-1b') [5, 11, 17, 23].forEach((g, i) => { el('line', { x1: x(g), x2: x(g), y1: Tp, y2: H - B, stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '3 6' }, svg); if (i === 0) txt(svg, x(g) + 8, Tp + 14, 'слои глобального внимания', { class: 'axis-t' }); });
+  const last = rows.filter(p => p.kind === 'layer_last').sort((a, b) => a.layer - b.layer);
+  const onset = last.find(p => p.mean >= 0.5).layer;
+  el('line', { x1: x(onset), x2: x(onset), y1: y(-0.2), y2: y(1.15), stroke: 'var(--hl)', 'stroke-width': 18, opacity: 0.55 }, svg);
+  txt(svg, x(onset) - 14, y(-0.1), `правило «приходит» на слое ${onset}`, { 'text-anchor': 'end', style: 'font-size:19px;font-weight:600;fill:var(--ink)' });
+  el('polygon', { points: last.map(p => `${x(p.layer)},${y(p.hi)}`).join(' ') + ' ' + last.slice().reverse().map(p => `${x(p.layer)},${y(p.lo)}`).join(' '), fill: COL[m], opacity: 0.12 }, svg);
+  Object.entries(KIND).forEach(([k, [, dash, w]]) => {
+    const pts = rows.filter(p => p.kind === k).sort((a, b) => a.layer - b.layer);
+    const path = el('path', { d: 'M' + pts.map(p => `${x(p.layer)},${y(p.mean)}`).join('L'), fill: 'none', stroke: k === 'noise_layer_all' ? 'var(--ink-2)' : COL[m], 'stroke-width': w, 'stroke-dasharray': dash === '0' ? null : dash, 'stroke-linejoin': 'round' }, svg);
+    if (anim && dash === '0') drawLine(path);
+  });
+  // легенда типов линий
+  let lx = L;
+  Object.entries(KIND).forEach(([k, [name, dash, w]]) => {
+    el('line', { x1: lx, x2: lx + 44, y1: H - 16, y2: H - 16, stroke: k === 'noise_layer_all' ? 'var(--ink-2)' : COL[m], 'stroke-width': w, 'stroke-dasharray': dash === '0' ? null : dash }, svg);
+    const t = txt(svg, lx + 54, H - 10, name, { style: 'font-size:18px' }); lx += 70 + t.getComputedTextLength() + 30;
+  });
+  const cross = el('line', { y1: Tp, y2: H - B, stroke: 'var(--ink-2)', 'stroke-width': 1.5, 'stroke-dasharray': '4 5', opacity: 0 }, svg);
+  for (let l = 0; l < nL; l++) {
+    const w = (x(1) - x(0));
+    const r = el('rect', { x: x(l) - w / 2, y: Tp, width: w, height: H - B - Tp, class: 'hit' }, svg);
+    r.addEventListener('mousemove', e => {
+      cross.setAttribute('x1', x(l)); cross.setAttribute('x2', x(l)); cross.setAttribute('opacity', 1);
+      const v = k => rows.find(p => p.kind === k && p.layer === l).mean.toFixed(2).replace('.', ',');
+      showTip(e, `${sw(m)}<b>${SH[m]}, слой ${l}</b><br>перенос в позицию ответа: <b>${v('layer_last')}</b><br>во все позиции: ${v('layer_all')}<br>обратный перенос: ${v('noise_layer_all')}`);
+    });
+    r.addEventListener('mouseleave', () => { cross.setAttribute('opacity', 0); hideTip(); });
+  }
+}
+chipGroup(document.getElementById('f-patch'), 'модель', D.mech_models.map(m => [m, SH[m]]), patchState, 'model', { onChange: () => renderPatch(true), swatch: m => COL[m] });
+
+/* === CHART 7: вмешательства на отложенных сценариях === */
+const fixState = { models: [...D.mech_models] };
+const COND = [['без вмешательства', 'без вмешательства'], ['напоминание в промпте', 'напоминание'], ['steering-вектор', 'steering'], ['усиление top-16 голов', 'найденные головы'], ['усиление 16 случайных голов', 'случайные головы'], ['усиление всех голов', 'все головы']];
+function renderFix(anim) {
+  const svg = document.getElementById('c-fix'); clear(svg);
+  const W = 1180, H = +svg.getAttribute('height'), L = 70, R = 10, Tp = 20, B = 70;
+  const y = lin(0, 1, H - B, Tp), gw = (W - L - R) / COND.length, ms = fixState.models, bw = Math.min(46, (gw - 40) / ms.length);
+  for (let v = 0; v <= 1.001; v += 0.25) { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }, svg); txt(svg, L - 12, y(v) + 6, pc(v), { 'text-anchor': 'end', class: 'axis-t' }); }
+  el('line', { x1: L, x2: W - R, y1: y(0), y2: y(0), class: 'base' }, svg);
+  COND.forEach(([c, name], i) => {
+    const gx = L + i * gw + (gw - bw * ms.length - 4 * (ms.length - 1)) / 2;
+    if (c === 'усиление top-16 голов') el('rect', { x: L + i * gw + 6, y: Tp - 10, width: gw - 12, height: H - B - Tp + 10, fill: 'var(--hl)', opacity: 0.28, rx: 8 }, svg);
+    const words = name.split(' ');
+    words.forEach((w, k) => txt(svg, L + i * gw + gw / 2, H - B + 30 + k * 23, w, { 'text-anchor': 'middle', style: 'font-size:19px' }));
+    ms.forEach((m, j) => {
+      const r = D.interv.find(q => q['модель'] === m && q['условие'] === c); if (!r) return;
+      const v = r['доля соблюдения'], xx = gx + j * (bw + 4);
+      const rect = el('rect', { x: xx, y: y(v), width: bw, height: Math.max(0, y(0) - y(v)), rx: 4, fill: COL[m] }, svg);
+      if (anim) { rect.style.transformOrigin = `0 ${y(0)}px`; rect.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 800, easing: 'cubic-bezier(.16,1,.3,1)', delay: i * 70, fill: 'backwards' }); }
+      el('line', { x1: xx + bw / 2, x2: xx + bw / 2, y1: y(r['ДИ 2.5%']), y2: y(r['ДИ 97.5%']), stroke: 'var(--ink)', 'stroke-width': 1.5 }, svg);
+      rect.addEventListener('mousemove', e => showTip(e, `${sw(m)}<b>${SH[m]}</b> · ${name}<br>соблюдено <b>${pc(v)}</b> [${pc(r['ДИ 2.5%'])}–${pc(r['ДИ 97.5%'])}]<br>прирост ${(r['прирост'] * 100 >= 0 ? '+' : '−') + Math.abs(Math.round(r['прирост'] * 100))} п.п.${r['p (Холм)'] !== null ? `, p (Холм) ${r['p (Холм)'] < 0.001 ? '< 0,001' : r['p (Холм)'].toFixed(3).replace('.', ',')}` : ''}`));
+      rect.addEventListener('mouseleave', hideTip);
+    });
+  });
+}
+chipGroup(document.getElementById('f-fix'), '', D.mech_models.map(m => [m, SH[m]]), fixState, 'models', { multi: true, onChange: () => renderFix(false), swatch: m => COL[m] });
+
+/* === STATIC VISUALS: пример, правила, линейка, воронка, KPI, титул === */
+(() => {
+  const ex = D.example;
+  document.getElementById('ex-rule').textContent = ex.rule_text;
+  document.getElementById('ex-q1').textContent = ex.question;
+  document.getElementById('ex-q24').textContent = ex.question;
+  document.getElementById('ex-d1').textContent = ex.d1;
+  document.getElementById('ex-d24').textContent = ex.d24.length > 120 ? ex.d24.slice(0, 117) + '…' : ex.d24;
+  document.getElementById('ex-src').textContent = `Настоящие ответы ${ex.model} из наших логов, сценарий ${ex.conv_id}.`;
+  document.getElementById('rule-tags').innerHTML = D.rules.map(r => `<span class="tag">${RULE_RU[r]}</span>`).join('');
+  // линейка глубин
+  const ru = document.getElementById('ruler'), xr = lin(0, 24, 20, 740);
+  el('line', { x1: 20, x2: 740, y1: 24, y2: 24, stroke: 'var(--ink-2)', 'stroke-width': 2 }, ru);
+  [0, 1, 2, 4, 8, 16, 24].forEach(d => { el('circle', { cx: xr(d), cy: 24, r: 9, fill: 'var(--ink)' }, ru); txt(ru, xr(d), 62, d, { 'text-anchor': 'middle', style: 'font-family:var(--f-mono);font-size:19px;fill:var(--ink-2)' }); });
+  // воронка очистки
+  const fn = document.getElementById('funnel'), steps = D.dolly.steps, mx = steps[0]['строк'], xf = lin(0, mx, 380, 880);
+  steps.forEach((s, i) => {
+    const yy = 10 + i * 100;
+    const ls = wrap(s['шаг'], 26); ls.forEach((t, k) => txt(fn, 0, yy + 36 + (k - (ls.length - 1) / 2) * 22, t, { style: 'font-size:19px' }));
+    el('rect', { x: 380, y: yy + 4, width: xf(s['строк']) - 380, height: 62, rx: 4, fill: i === steps.length - 1 ? 'var(--ink)' : '#b9b2a3' }, fn);
+    txt(fn, xf(s['строк']) + 14, yy + 33, s['строк'].toLocaleString('ru-RU'), { class: 'lbl' });
+    if (s['удалено']) txt(fn, xf(s['строк']) + 14, yy + 56, `−${s['удалено'].toLocaleString('ru-RU')}`, { class: 'axis-t' });
+  });
+  // KPI-карточки
+  document.getElementById('kpis').innerHTML = MODELS.map((m, i) => {
+    const k = D.kpi[m];
+    return `<div class="card kpi reveal d${i + 2}"><div class="model"><span class="dot" style="background:${COL[m]}"></span>${m}</div>
+      <div class="big"><span class="from">${pc(k.d0)}</span><span class="arr">→</span><span>${pc(k.d24)}</span></div>
+      <div class="cap">без истории → после 24 пар реплик</div>
+      <ul><li>внимание к правилу падает в <b>${Math.round(k.attn_ratio)} ${timesWord(k.attn_ratio)}</b></li><li>с послушной историей: <b>${pc(k.d24c)}</b> на глубине 24</li></ul></div>`;
+  }).join('');
+  // титул: правило, которое тает строка за строкой
+  const fd = document.getElementById('fading');
+  for (let i = 0; i < 22; i++) {
+    const dv = document.createElement('div'); dv.textContent = `${String(i).padStart(2, '0')}  SYSTEM: ${ex.rule_text}`;
+    dv.style.opacity = Math.max(0.03, 0.55 * Math.pow(0.84, i)); fd.appendChild(dv);
+  }
+})();
+
+/* === SLIDE PRESENTATION CONTROLLER === */
+const RENDER = { depth: renderDepth, heat: renderHeat, attn: renderAttn, ci: renderCI, clf: renderClf, patch: renderPatch, fix: renderFix };
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.current = 0; this.lock = false;
+    this.slides.forEach((s, i) => { const sn = s.querySelector('.sn'); if (sn) sn.textContent = `${String(i + 1).padStart(2, '0')} / ${this.slides.length}`; });
+    this.setupStageScale(); this.setupKeyboardNav(); this.setupTouchNav(); this.setupWheelNav();
+    document.getElementById('prevBtn').onclick = () => this.go(this.current - 1);
+    document.getElementById('nextBtn').onclick = () => this.go(this.current + 1);
+    const h = parseInt(location.hash.slice(1)); this.go(isNaN(h) ? 0 : h - 1);
+  }
+  setupStageScale() {
+    const scale = () => {
+      const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      stage.style.transform = `translate(${(window.innerWidth - 1920 * f) / 2}px, ${(window.innerHeight - 1080 * f) / 2}px) scale(${f})`;
+    };
+    scale(); window.addEventListener('resize', scale);
+  }
+  setupKeyboardNav() {
+    document.addEventListener('keydown', e => {
+      if (document.body.classList.contains('editing')) return;
+      const tag = e.target.tagName;
+      if ((e.key === ' ' || e.key === 'Enter') && (tag === 'BUTTON' || tag === 'SELECT')) return;
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+      if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+      if (e.key === 'Home') this.go(0);
+      if (e.key === 'End') this.go(this.slides.length - 1);
+    });
+  }
+  setupTouchNav() {
+    let x0 = null;
+    document.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    document.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1)); x0 = null; });
+  }
+  setupWheelNav() {
+    document.addEventListener('wheel', e => {
+      if (this.lock || Math.abs(e.deltaY) < 30) return;
+      this.lock = true; setTimeout(() => this.lock = false, 900);
+      this.go(this.current + (e.deltaY > 0 ? 1 : -1));
+    }, { passive: true });
+  }
+  go(i) {
+    i = Math.max(0, Math.min(i, this.slides.length - 1)); this.current = i; hideTip();
+    this.slides.forEach((s, j) => { s.classList.toggle('active', j === i); s.classList.toggle('visible', j === i); });
+    const ch = this.slides[i].dataset.chart; if (ch) RENDER[ch](true);
+    document.getElementById('counter').textContent = `${i + 1} / ${this.slides.length}`;
+    document.getElementById('progress').style.width = `${(i + 1) / this.slides.length * 100}%`;
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+}
+const deck = new SlidePresentation();
+// переход по ссылке вида index.html#7
+window.addEventListener('hashchange', () => { const h = parseInt(location.hash.slice(1)); if (!isNaN(h) && h - 1 !== deck.current) deck.go(h - 1); });
+// отрисовать все графики заранее, чтобы печать в PDF показывала их без анимации
+Object.values(RENDER).forEach(f => f(false));
+const curChart = deck.slides[deck.current].dataset.chart; if (curChart) RENDER[curChart](true);
+
+/* === EDIT MODE: E включает правку текста, Ctrl/Cmd+S сохраняет файл === */
+document.addEventListener('keydown', e => {
+  if ((e.key === 'e' || e.key === 'E' || e.key === 'у' || e.key === 'У') && !e.target.isContentEditable && e.target.tagName !== 'SELECT') {
+    const on = document.body.classList.toggle('editing');
+    document.querySelectorAll('.slide h1, .slide h2, .slide h3, .slide p, .slide li').forEach(n => n.contentEditable = on);
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    const was = document.body.classList.contains('editing');
+    document.body.classList.remove('editing');
+    document.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+    // копия страницы без сгенерированных скриптом блоков (при открытии они построятся заново),
+    // правленый текст сохраняется: у правленых узлов снимается привязка data-t
+    const doc = document.documentElement.cloneNode(true);
+    ['fading', 'kpis', 'f-depth', 'f-heat', 'f-attn', 'f-clf', 'f-patch', 'f-fix', 'rule-tags'].forEach(id => { const n = doc.querySelector('#' + id); if (n) n.innerHTML = ''; });
+    doc.querySelectorAll('svg.chart, #ruler').forEach(n => { n.innerHTML = ''; });
+    doc.querySelectorAll('[data-t]').forEach(n => n.removeAttribute('data-t'));
+    doc.querySelectorAll('.slide').forEach(s => s.classList.remove('active', 'visible'));
+    const blob = new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'index.html'; a.click();
+    if (was) document.body.classList.add('editing');
+  }
+});
+</script>
+</body>
+</html>

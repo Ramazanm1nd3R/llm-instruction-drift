@@ -1,5 +1,5 @@
 #!/bin/zsh
-# пересобрать ноутбуки 02-06 (из .py jupytext), дэшборд и отчёт по тем логам, что уже есть
+# пересобрать ноутбуки 02-06 (из .py jupytext), дэшборд, презентацию и отчёт по тем логам, что уже есть
 cd "$(dirname "$0")/../notebooks"
 for n in 02_ingest_clean_runs 03_transform_eda 04_inference_tests 05_models 06_mechanistic; do
   jupytext --to ipynb -q $n.py
@@ -11,4 +11,5 @@ for n in 02_ingest_clean_runs 03_transform_eda 04_inference_tests 05_models 06_m
 done
 cd ..
 python dashboard/build_dashboard.py || echo "FAIL dashboard"
+python presentation/build_presentation.py || echo "FAIL presentation"
 python reports/build_report.py || echo "FAIL report"

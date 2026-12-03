@@ -609,10 +609,11 @@ r.p('больше моделей и размеров, длинные ответ�
     'сигналу классификатора риска.', bold_lead='Что улучшить:')
 r.heading('8.3. Воспроизводимость', 2)
 r.p('Окружение: Python 3.11.15, версии в requirements.txt, модели через Ollama 0.40.15 (`ollama pull qwen3:1.7b`, '
-    '`llama3.2:1b`, `gemma3:1b`). Порядок: notebooks/01_ingest_clean_dolly.ipynb → src/run_all.sh (около 5-6 часов на '
-    'MacBook Pro M1 Pro 32 ГБ) → ноутбуки 02-06 → dashboard/build_dashboard.py → reports/build_report.py. Seed 2026 во '
+    '`llama3.2:1b`, `gemma3:1b`). Порядок: notebooks/01_ingest_clean_dolly.ipynb → src/run_all.sh (около 8 часов на '
+    'MacBook Pro M1 Pro 32 ГБ) → ноутбуки 02-06 → dashboard/build_dashboard.py, presentation/build_presentation.py → reports/build_report.py. Seed 2026 во '
     'всех генераторах (numpy, torch, sklearn). Сырые файлы в data/raw не изменяются, data/processed - только результат '
-    'кода, рисунки сохраняются из ноутбуков в reports/figures. Пути относительные через pathlib.')
+    'кода, рисунки сохраняются из ноутбуков в reports/figures. Пути относительные через pathlib. Репозиторий с кодом, данными и '
+    'визуальными продуктами: https://github.com/Ramazanm1nd3R/llm-instruction-drift.')
 r.heading('8.4. Использование ИИ', 2)
 r.p('В работе использовался ассистент Claude Code (Anthropic): для поиска и проверки литературы, черновиков кода '
     'эксперимента и ноутбуков, а также черновика формулировок отчёта. Постановка вопроса, выбор моделей и дизайна, '
@@ -662,7 +663,7 @@ if MECH:
 
 r.heading('Приложение Б. Чеклист перед сдачей', 1)
 check = [
-    'Отчёт DOCX/PDF с главами 1-8', 'Дэшборд (dashboard/index.html)', 'Архив/репозиторий с кодом и данными',
+    'Отчёт DOCX/PDF с главами 1-8', 'Дэшборд и презентация (dashboard/index.html, presentation/index.html)', 'Архив/репозиторий с кодом и данными',
     'README + requirements.txt с версиями', 'Restart Kernel → Run All проходит без ошибок (ноутбуки 01-06)',
     'Вопрос и стейкхолдер (гл. 1)', 'Импорт и profiling (гл. 2)', 'Очистка: дубликаты, пропуски, выбросы, типы (гл. 3)',
     'Трансформация: groupby, pivot, признаки, encoding, join (гл. 4)', 'EDA + описательные статистики (гл. 5)',
