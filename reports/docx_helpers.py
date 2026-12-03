@@ -30,6 +30,9 @@ class Report:
             h.element.rPr.rFonts.set(qn('w:eastAsia'), 'Times New Roman')
             h.element.rPr.rFonts.set(qn('w:ascii'), 'Times New Roman')
             h.element.rPr.rFonts.set(qn('w:hAnsi'), 'Times New Roman')
+            for attr in ['w:asciiTheme', 'w:hAnsiTheme', 'w:eastAsiaTheme', 'w:cstheme']:
+                if h.element.rPr.rFonts.get(qn(attr)) is not None:
+                    del h.element.rPr.rFonts.attrib[qn(attr)]
             h.font.italic = False
             h.paragraph_format.space_before = Pt(14 if lvl == 1 else 10)
             h.paragraph_format.space_after = Pt(6)

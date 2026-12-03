@@ -41,7 +41,7 @@ print(df.shape)
 # - `log_context` - логарифм длины промпта: длина растёт почти линейно с глубиной, а внимание, как видно ниже,
 #   падает примерно степенно, поэтому в логарифмах связь ближе к прямой.
 # - `rule_attn_rel` - доля внимания к правилу среди внимания, которое не ушло на первый токен. Первый токен
-#   работает как attention sink и забирает 40-60% внимания независимо от смысла; без поправки сравнение моделей
+#   работает как attention sink и забирает заметную долю внимания независимо от смысла (у Qwen3 и Llama около половины, у Gemma около 14%); без поправки сравнение моделей
 #   смешивает «читает правило» и «сбрасывает внимание в sink».
 # - `depth_bucket` - глубина интервалами через `pd.cut` (порядковая шкала).
 # - послойные признаки внимания из NPZ: среднее по ранним, средним и поздним слоям и максимум по слоям.
@@ -128,12 +128,15 @@ plt.show()
 # копирует формат. Значит, «забывание» правила частично компенсируется подражанием истории.
 
 # %%
-fig, axes = plt.subplots(1, 2, figsize=(14, 3.6))
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.2), gridspec_kw={'width_ratios': [1, 1.15]})
 sns.heatmap(base, annot=True, fmt='.2f', vmin=0, vmax=1, cmap='Blues', cbar=False, ax=axes[0])
 axes[0].set(title='глубина 0', xlabel='', ylabel='')
 sns.heatmap(pivot, annot=True, fmt='.2f', vmin=0, vmax=1, cmap='Blues', cbar=True, ax=axes[1],
-            cbar_kws={'label': 'доля соблюдения'})
+            cbar_kws={'label': 'доля соблюдения'}, yticklabels=False)
 axes[1].set(title='глубина 24, нейтральная история', xlabel='', ylabel='')
+axes[0].tick_params(axis='y', rotation=0)
+for ax in axes:
+    ax.tick_params(axis='x', rotation=30)
 plt.tight_layout()
 plt.savefig(FIGURES / 'fig03_rule_heatmap.png', dpi=150)
 plt.show()

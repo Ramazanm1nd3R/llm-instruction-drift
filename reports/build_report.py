@@ -263,7 +263,7 @@ r.heading('Глава 4. Трансформация и признаки', 1)
 r.bullets([
     ('log_context', '- логарифм длины промпта: внимание к правилу падает степенно, и в логарифмах связь близка к прямой.'),
     ('rule_attn_rel', '- доля внимания к правилу среди внимания, не ушедшего на первый токен. Первый токен работает '
-                      'как attention sink (Xiao et al., 2024) и забирает 40-60% внимания независимо от смысла.'),
+                      'как attention sink (Xiao et al., 2024): у Qwen3 и Llama он забирает около половины внимания, у Gemma около 14%, независимо от смысла.'),
     ('depth_bucket', '- глубина интервалами через pd.cut: 0, 1-2, 4-8, 16-24 (порядковая шкала).'),
     ('attn_early / attn_mid / attn_late / attn_head_max', '- среднее внимание к правилу по трети слоёв и максимум по '
      'голове, считаются из NPZ-файлов. Все признаки внимания считаются по промпту, то есть известны до ответа.'),
@@ -277,16 +277,18 @@ r.p('Объединения: лог с послойными признаками
 
 # ---------------- глава 5 ----------------
 r.heading('Глава 5. Разведочный анализ и визуализация', 1)
-desc = feat.groupby('model')[['context_tokens', 'rule_attn_rel', 'sink_attn', 'gen_tokens']].agg(['mean', 'median', 'std', 'min', 'max'])
-desc_t = []
-for m in MODELS:
-    for c, name in [('context_tokens', 'длина промпта, токенов'), ('rule_attn_rel', 'внимание к правилу без sink'),
-                    ('sink_attn', 'внимание к sink'), ('gen_tokens', 'длина ответа, токенов')]:
-        row = desc.loc[m, c]
-        desc_t.append((m, name, row['mean'], row['median'], row['std'], row['min'], row['max']))
-r.table(pd.DataFrame(desc_t, columns=['модель', 'признак', 'среднее', 'медиана', 'std', 'min', 'max']),
-        'Описательные статистики ключевых числовых признаков.', '03_transform_eda.ipynb, таблица desc',
-        fmt={c: (lambda v: f'{v:.4f}' if abs(v) < 1 else f'{v:.0f}') for c in ['среднее', 'медиана', 'std', 'min', 'max']})
+desc_rows = []
+for c, name in [('context_tokens', 'длина промпта, токенов'), ('rule_attn_rel', 'внимание к правилу без sink, доля'),
+                ('sink_attn', 'внимание к первому токену (sink), доля'), ('gen_tokens', 'длина ответа, токенов')]:
+    row = {'признак': name}
+    for m in MODELS:
+        x = feat.loc[feat['model'] == m, c]
+        q1, med, q3 = x.quantile([0.25, 0.5, 0.75])
+        f = (lambda v: f'{v:.0f}') if x.max() > 1 else (lambda v: f'{v:.3f}')
+        row[m] = f'{f(x.mean())} / {f(med)} [{f(q1)}; {f(q3)}] / {f(x.min())}-{f(x.max())}'
+    desc_rows.append(row)
+r.table(pd.DataFrame(desc_rows), 'Описательные статистики: среднее / медиана [Q1; Q3] / min-max.',
+        '03_transform_eda.ipynb, таблица desc', col_widths=[3.7] + [4.3] * len(MODELS), font=8.5)
 r.p('Длина промпта по построению меняется от десятков до трёх тысяч токенов. Внимание к правилу сильно скошено: '
     'среднее заметно больше медианы, разброс на порядки, поэтому дальше используются медианы, логарифмы и '
     'ранговые методы.')
