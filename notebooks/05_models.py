@@ -76,7 +76,7 @@ FORMULA = 'np.log(rule_attn_rel) ~ log_context * C(model) + C(rule) + C(history)
 ols = smf.ols(FORMULA, data=train).fit()
 print(f'n = {int(ols.nobs)}, R² = {ols.rsquared:.3f}, adj R² = {ols.rsquared_adj:.3f}')
 base_level = sorted(MODELS)[0]  # базовый уровень C(model) - первый по алфавиту
-slope = {m: ols.params['log_context'] + ols.params[f'log_context:C(model)[T.{m}]'] for m in MODELS}
+slope = {m: ols.params['log_context'] + ols.params.get(f'log_context:C(model)[T.{m}]', 0.0) for m in MODELS}
 print('базовый уровень:', base_level)
 print('показатель степени по моделям:', {m: round(v, 3) for m, v in slope.items()})
 coef = pd.DataFrame({'коэф.': ols.params, 'CI low': ols.conf_int()[0], 'CI high': ols.conf_int()[1], 'p': ols.pvalues})
