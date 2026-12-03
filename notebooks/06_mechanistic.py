@@ -92,12 +92,17 @@ plt.show()
 # INTERP_FIG11
 
 # %%
-layer_summary = (curves[curves['kind'] == 'layer_last'].groupby(['model', 'layer'])['effect'].mean()
-                 .groupby('model').agg(лучший_слой='idxmax', эффект='max'))
-first_half = curves[curves['kind'] == 'layer_last'].groupby(['model', 'layer'])['effect'].mean().reset_index()
-layer_summary['слоёв'] = first_half.groupby('model')['layer'].max() + 1
-layer_summary['первый слой с эффектом > 0.5'] = first_half[first_half['effect'] > 0.5].groupby('model')['layer'].min()
-layer_summary
+# на последнем слое эффект всегда 1 (переносится готовый ответ), поэтому смотрим, где информация приходит:
+# первый слой с эффектом >= 0.5 и слой наибольшего скачка эффекта
+rows = []
+for m in MODELS:
+    e = curves[(curves['kind'] == 'layer_last') & (curves['model'] == m)].groupby('layer')['effect'].mean()
+    jump = e.diff().fillna(e.iloc[0])
+    rows.append({'model': m, 'слоёв': len(e), 'первый слой с эффектом > 0.5': int((e >= 0.5).idxmax()),
+                 'слой наибольшего скачка': int(jump.idxmax()), 'скачок': jump.max(),
+                 'эффект на середине сети': e.iloc[len(e) // 2]})
+layer_summary = pd.DataFrame(rows).set_index('model')
+layer_summary.round(3)
 
 # %%
 fig, axes = plt.subplots(1, len(MODELS), figsize=(5.3 * len(MODELS), 4.5), squeeze=False)
