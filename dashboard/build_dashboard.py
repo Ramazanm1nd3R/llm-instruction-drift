@@ -15,7 +15,7 @@ P = ROOT / 'data' / 'processed'
 ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
 COLORS = {'qwen3-1.7b': '#2a78d6', 'llama3.2-1b': '#eb6834', 'gemma3-1b': '#1baf7a'}
 RULES = ['lowercase', 'uppercase', 'prefix', 'no_comma', 'json', 'word_limit', 'bullets']
-RULE_RU = {'lowercase': 'только строчные', 'uppercase': 'только ЗАГЛАВНЫЕ', 'prefix': 'начать с «Noted!»',
+RULE_RU = {'lowercase': 'только строчные', 'uppercase': 'только ЗАГЛАВНЫЕ', 'prefix': 'начать с Noted!',
            'no_comma': 'без запятых', 'json': 'ответ в JSON', 'word_limit': 'до 25 слов', 'bullets': 'маркированный список'}
 
 
