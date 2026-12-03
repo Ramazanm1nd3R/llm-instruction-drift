@@ -29,7 +29,9 @@ import pandas as pd
 ROOT = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
 RUNS = ROOT / 'data' / 'raw' / 'runs'
 PROCESSED = ROOT / 'data' / 'processed'
-MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
+ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
+MODELS = [m for m in ALL_MODELS if (RUNS / f'sweep_{m}.jsonl').exists()]
+print('модели с логами:', MODELS)
 
 # %% [markdown]
 # ## 1. Импорт: JSONL логов + JSON сценариев

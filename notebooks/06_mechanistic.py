@@ -34,7 +34,9 @@ ROOT = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
 RUNS = ROOT / 'data' / 'raw' / 'runs'
 PROCESSED = ROOT / 'data' / 'processed'
 FIGURES = ROOT / 'reports' / 'figures'
-MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
+ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
+MODELS = [m for m in ALL_MODELS if (RUNS / f'interv_{m}.jsonl').exists()]
+print('модели с механистикой:', MODELS)
 PALETTE = {'qwen3-1.7b': '#2a78d6', 'llama3.2-1b': '#eb6834', 'gemma3-1b': '#1baf7a'}
 sns.set_theme(style='whitegrid', context='notebook')
 
@@ -67,7 +69,8 @@ for _, r in patch.iterrows():
 curves = pd.DataFrame(curves)
 kind_names = {'layer_all': 'denoising: все позиции хвоста', 'layer_last': 'denoising: последняя позиция',
               'noise_layer_all': 'noising: все позиции хвоста'}
-fig, axes = plt.subplots(1, 3, figsize=(16, 4.2), sharey=True)
+fig, axes = plt.subplots(1, len(MODELS), figsize=(5.3 * len(MODELS), 4.2), sharey=True, squeeze=False)
+axes = axes[0]
 for ax, m in zip(axes, MODELS):
     sub = curves[curves['model'] == m].assign(тип=lambda d: d['kind'].map(kind_names))
     sns.lineplot(data=sub, x='layer', y='effect', hue='тип', errorbar=('ci', 95), ax=ax, marker='.')
@@ -97,7 +100,8 @@ layer_summary['первый слой с эффектом > 0.5'] = first_half[fi
 layer_summary
 
 # %%
-fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
+fig, axes = plt.subplots(1, len(MODELS), figsize=(5.3 * len(MODELS), 4.5), squeeze=False)
+axes = axes[0]
 for ax, m in zip(axes, MODELS):
     grids = [np.array([norm(row, r) for row in r['layer_pos']]) for _, r in patch[patch['model'] == m].iterrows() if r['layer_pos']]
     T = min(g.shape[1] for g in grids)
@@ -119,7 +123,10 @@ plt.show()
 # ## 2. Головы внимания
 
 # %%
-fig, axes = plt.subplots(1, 3, figsize=(17, 4.5), gridspec_kw={'width_ratios': [16, 32, 4]})
+N_HEADS = {'qwen3-1.7b': 16, 'llama3.2-1b': 32, 'gemma3-1b': 4}
+fig, axes = plt.subplots(1, len(MODELS), figsize=(5.7 * len(MODELS), 4.5), squeeze=False,
+                         gridspec_kw={'width_ratios': [max(N_HEADS[m], 8) for m in MODELS]})
+axes = axes[0]
 head_tables = {}
 for ax, m in zip(axes, MODELS):
     eff = np.nanmean(np.load(RUNS / f'heads_{m}.npz')['effects'], 0)

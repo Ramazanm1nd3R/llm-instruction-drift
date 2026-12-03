@@ -47,10 +47,11 @@ np.random.seed(SEED)
 ROOT = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
 PROCESSED = ROOT / 'data' / 'processed'
 FIGURES = ROOT / 'reports' / 'figures'
-MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
+ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
 sns.set_theme(style='whitegrid', context='notebook')
 
 df = pd.read_csv(PROCESSED / 'probes_features.csv')
+MODELS = [m for m in ALL_MODELS if m in set(df['model'])]
 df['violation'] = 1 - df['compliant']
 train, test = df[df['conv_id'] < 15].copy(), df[df['conv_id'] >= 15].copy()
 print(f'train {len(train)} строк (сценарии 0-14), test {len(test)} строк (сценарии 15-19)')
@@ -74,9 +75,9 @@ print('VIF:', vif.round(1).to_dict())
 FORMULA = 'np.log(rule_attn_rel) ~ log_context * C(model) + C(rule) + C(history)'
 ols = smf.ols(FORMULA, data=train).fit()
 print(f'n = {int(ols.nobs)}, R² = {ols.rsquared:.3f}, adj R² = {ols.rsquared_adj:.3f}')
-slope = {MODELS[0]: ols.params['log_context']}
-for m in MODELS[1:]:
-    slope[m] = ols.params['log_context'] + ols.params[f'log_context:C(model)[T.{m}]']
+base_level = sorted(MODELS)[0]  # базовый уровень C(model) - первый по алфавиту
+slope = {m: ols.params['log_context'] + ols.params[f'log_context:C(model)[T.{m}]'] for m in MODELS}
+print('базовый уровень:', base_level)
 print('показатель степени по моделям:', {m: round(v, 3) for m, v in slope.items()})
 coef = pd.DataFrame({'коэф.': ols.params, 'CI low': ols.conf_int()[0], 'CI high': ols.conf_int()[1], 'p': ols.pvalues})
 coef.round(4)
@@ -197,7 +198,7 @@ ConfusionMatrixDisplay.from_predictions(y_test, (proba >= 0.5).astype(int), disp
 axes[0].set(title=f'{best_name}, порог 0.5', xlabel='прогноз', ylabel='факт')
 for name in ['логистическая: мета', best_name]:
     RocCurveDisplay.from_predictions(y_test, fitted_models[name].predict_proba(test)[:, 1], name=name, ax=axes[1])
-RocCurveDisplay.from_predictions(y_test, test['depth'], name=f'правило по глубине', ax=axes[1], ls='--')
+RocCurveDisplay.from_predictions(y_test, test['depth'], name='правило по глубине', ax=axes[1], ls='--')
 axes[1].set(title='ROC на test (сценарии 15-19)')
 plt.tight_layout()
 plt.savefig(FIGURES / 'fig10_classification.png', dpi=150)

@@ -25,11 +25,12 @@ ROOT = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
 RUNS = ROOT / 'data' / 'raw' / 'runs'
 PROCESSED = ROOT / 'data' / 'processed'
 FIGURES = ROOT / 'reports' / 'figures'
-MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
+ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
 PALETTE = {'qwen3-1.7b': '#2a78d6', 'llama3.2-1b': '#eb6834', 'gemma3-1b': '#1baf7a'}
 sns.set_theme(style='whitegrid', context='notebook')
 
 df = pd.read_csv(PROCESSED / 'probes_clean.csv')
+MODELS = [m for m in ALL_MODELS if m in set(df['model'])]
 df['model'] = pd.Categorical(df['model'], categories=MODELS)
 df['history'] = pd.Categorical(df['history'], categories=['none', 'compliant', 'neutral'])
 print(df.shape)
@@ -210,7 +211,8 @@ plt.show()
 
 # %%
 # динамика по слоям: как падает внимание к правилу в каждом слое с ростом глубины
-fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+fig, axes = plt.subplots(1, len(MODELS), figsize=(5 * len(MODELS), 4), squeeze=False)
+axes = axes[0]
 for ax, m in zip(axes, MODELS):
     sub = df[(df['model'] == m) & (df['history'] != 'compliant')]
     mat = []

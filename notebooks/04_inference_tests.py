@@ -28,8 +28,9 @@ from statsmodels.stats.multitest import multipletests
 SEED = 2026
 ROOT = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
 PROCESSED = ROOT / 'data' / 'processed'
-MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
+ALL_MODELS = ['qwen3-1.7b', 'llama3.2-1b', 'gemma3-1b']
 df = pd.read_csv(PROCESSED / 'probes_features.csv')
+MODELS = [m for m in ALL_MODELS if m in set(df['model'])]
 rng = np.random.default_rng(SEED)
 
 
@@ -45,6 +46,8 @@ def cluster_bootstrap_diff(wide, col_a, col_b, n_boot=5000):
 
 
 def paired_table(a, b):
+    ok = a.notna() & b.notna()  # только полные пары
+    a, b = a[ok].astype(int), b[ok].astype(int)
     return pd.crosstab(pd.Categorical(a, categories=[0, 1]), pd.Categorical(b, categories=[0, 1]), dropna=False).values
 
 # %% [markdown]
