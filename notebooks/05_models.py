@@ -198,7 +198,7 @@ ConfusionMatrixDisplay.from_predictions(y_test, (proba >= 0.5).astype(int), disp
 axes[0].set(title=f'{best_name}, порог 0.5', xlabel='прогноз', ylabel='факт')
 for name in ['логистическая: мета', best_name]:
     RocCurveDisplay.from_predictions(y_test, fitted_models[name].predict_proba(test)[:, 1], name=name, ax=axes[1])
-RocCurveDisplay.from_predictions(y_test, test['depth'], name='правило по глубине', ax=axes[1], ls='--')
+RocCurveDisplay.from_predictions(y_test, test['depth'], name='правило по глубине', ax=axes[1], curve_kwargs={'ls': '--'})
 axes[1].set(title='ROC на test (сценарии 15-19)')
 plt.tight_layout()
 plt.savefig(FIGURES / 'fig10_classification.png', dpi=150)
