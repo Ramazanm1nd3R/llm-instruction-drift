@@ -65,7 +65,7 @@ final-project-llm-drift/
 5. Порядок запуска:
    ```bash
    cd notebooks && jupyter nbconvert --to notebook --execute --inplace 01_ingest_clean_dolly.ipynb && cd ..
-   zsh src/run_all.sh                 # эксперименты, около 5-6 часов на M1 Pro 32 ГБ; можно прерывать и перезапускать
+   zsh src/run_all.sh                 # эксперименты, около 8 часов на M1 Pro 32 ГБ (основной прогон 0,5-1,5 ч и механистика 1,5-2 ч на модель); можно прерывать и перезапускать
    cd notebooks && for n in 02 03 04 05 06; do jupyter nbconvert --to notebook --execute --inplace ${n}_*.ipynb; done && cd ..
    python dashboard/build_dashboard.py
    ```

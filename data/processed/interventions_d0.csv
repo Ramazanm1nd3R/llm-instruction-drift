@@ -1,0 +1,10 @@
+model,condition,соблюдение,distinct2,nll,n
+gemma3-1b,heads_top,0.729,0.863,5.847,140
+gemma3-1b,none,0.75,0.985,2.617,140
+gemma3-1b,steer,0.893,0.97,3.502,140
+llama3.2-1b,heads_top,0.871,0.951,1.024,140
+llama3.2-1b,none,0.879,0.948,0.901,140
+llama3.2-1b,steer,0.879,0.958,1.231,140
+qwen3-1.7b,heads_top,0.914,0.908,3.193,140
+qwen3-1.7b,none,0.886,0.936,1.991,140
+qwen3-1.7b,steer,0.921,0.928,2.229,140
